@@ -2,17 +2,20 @@
   "name": "isla-dinamica",
   "version": "1.0.0",
   "private": true,
-  "description": "Isla dinámica para GNOME Shell 50",
+  "description": "Isla Dinámica multiplataforma: GNOME Shell 50 y Windows 11/10",
   "author": "JuniorArias02",
   "license": "GPL-2.0-or-later",
   "type": "module",
   "scripts": {
+    "sincronizar": "node herramientas/sincronizar.mjs",
     "revisar": "eslint .",
     "corregir": "eslint . --fix",
-    "probar": "./pruebas/ejecutar.sh",
-    "probar:todo": "./pruebas/ejecutar.sh --aislado",
-    "empaquetar": "mkdir -p dist && gnome-extensions pack . --extra-source=modulos --extra-source=recursos --extra-source=LICENSE --schema=schemas/org.gnome.shell.extensions.isla-dinamica.gschema.xml --out-dir=dist --force",
-    "probar:paquete": "npm run empaquetar && ./pruebas/aislado/aislado.sh dist/isla-dinamica@juniorarias02.shell-extension.zip"
+    "probar": "./herramientas/probar.sh",
+    "probar:todo": "./herramientas/probar.sh --aislado",
+    "empaquetar:gnome": "npm run sincronizar && mkdir -p dist/gnome && cd plataformas/gnome && gnome-extensions pack . --extra-source=modulos --extra-source=nucleo --extra-source=navegador --extra-source=recursos --extra-source=../../LICENSE --schema=schemas/org.gnome.shell.extensions.isla-dinamica.gschema.xml --out-dir=../../dist/gnome --force",
+    "probar:paquete": "npm run empaquetar:gnome && ./plataformas/gnome/pruebas/aislado/aislado.sh dist/gnome/isla-dinamica@juniorarias02.shell-extension.zip",
+    "capturas:windows": "npm run sincronizar && node plataformas/windows/pruebas/capturas/capturar.mjs",
+    "empaquetar:windows": "node herramientas/empaquetarWindows.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

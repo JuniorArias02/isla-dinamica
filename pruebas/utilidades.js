@@ -2,12 +2,14 @@
 // SPDX-FileCopyrightText: 2026 JuniorArias02
 
 /**
- * Utilidades mínimas para las pruebas unitarias (se ejecutan con `gjs -m`, fuera del Shell).
+ * Utilidades mínimas para las pruebas del núcleo. Funcionan igual con Node (`node archivo`)
+ * y con GJS (`gjs -m pruebas/conGjs.js archivo`): el núcleo corre en los dos (Windows y
+ * GNOME), así que sus pruebas se ejecutan con los dos.
  *
- *   import {ejecutar, prueba, igual, verdadero} from '../utilidades.js';
+ *   import {ejecutar, prueba, igual, verdadero, esperar, programadorDePrueba} from '../utilidades.js';
  *
  *   ejecutar('Controlador', async () => {
- *       prueba('una alerta se muestra', () => {
+ *       await prueba('una alerta se muestra', () => {
  *           igual(controlador.alertaActual.tipo, 'notificacion');
  *       });
  *   });
@@ -15,15 +17,14 @@
  * Cada archivo termina con código 0 si todo pasó y 1 si algo falló.
  */
 
-import GLib from 'gi://GLib';
-import System from 'system';
+/** En GJS no hay `process`; en Node no hay `print`. */
+const enGjs = typeof globalThis.process === 'undefined';
+const escribir = enGjs ? globalThis.print : texto => console.log(texto);
 
 let aciertos = 0;
 let fallos = 0;
 
-/**
- * Error de una comprobación fallida.
- */
+/** Error de una comprobación fallida. */
 class FalloDePrueba extends Error {}
 
 /**
@@ -58,44 +59,52 @@ export async function prueba(nombre, cuerpo) {
     try {
         await cuerpo();
         aciertos++;
-        print(`  ✔ ${nombre}`);
+        escribir(`  ✔ ${nombre}`);
     } catch (error) {
         fallos++;
-        print(`  ✘ ${nombre}`);
-        print(`      ${error instanceof FalloDePrueba ? error.message : `${error}\n${error.stack}`}`);
+        escribir(`  ✘ ${nombre}`);
+        escribir(`      ${error instanceof FalloDePrueba ? error.message : `${error}\n${error.stack}`}`);
     }
 }
 
 /**
- * Espera sin bloquear el bucle principal (para temporizadores).
+ * Espera sin bloquear (para temporizadores).
  * @param {number} ms
  * @returns {Promise<void>}
  */
 export function esperar(ms) {
-    return new Promise(resolver => {
-        GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
-            resolver();
-            return GLib.SOURCE_REMOVE;
-        });
-    });
+    return new Promise(resolver => setTimeout(resolver, ms));
 }
 
 /**
- * Ejecuta un grupo de pruebas con un bucle principal de GLib y sale con el código adecuado.
+ * Contrato Programador para las pruebas (temporizadores normales de JavaScript).
+ * @type {import('../nucleo/contratos.js').Programador}
+ */
+export const programadorDePrueba = Object.freeze({
+    programar: (ms, funcion) => setTimeout(funcion, ms),
+    cancelar: id => clearTimeout(id),
+    monotonicoMs: () => Date.now(),
+});
+
+/**
+ * Ejecuta un grupo de pruebas y termina con el código adecuado (0 = todo bien).
+ * Con GJS lo lanza pruebas/conGjs.js, que espera el aviso `terminarPruebas`.
  * @param {string} titulo
  * @param {Function} cuerpo - Función asíncrona que llama a prueba().
  */
 export function ejecutar(titulo, cuerpo) {
-    print(`\n${titulo}`);
-    const bucle = new GLib.MainLoop(null, false);
+    escribir(`\n${titulo}${enGjs ? ' (GJS)' : ' (Node)'}`);
     cuerpo()
         .catch(error => {
             fallos++;
-            print(`  ✘ Error inesperado: ${error}\n${error.stack}`);
+            escribir(`  ✘ Error inesperado: ${error}\n${error.stack}`);
         })
-        .finally(() => bucle.quit());
-    bucle.run();
-
-    print(`  ${aciertos} correctas, ${fallos} fallidas`);
-    System.exit(fallos > 0 ? 1 : 0);
+        .finally(() => {
+            escribir(`  ${aciertos} correctas, ${fallos} fallidas`);
+            const codigo = fallos > 0 ? 1 : 0;
+            if (enGjs)
+                globalThis.terminarPruebas?.(codigo);
+            else
+                globalThis.process.exitCode = codigo;
+        });
 }

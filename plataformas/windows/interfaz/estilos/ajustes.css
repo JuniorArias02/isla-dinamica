@@ -1,0 +1,244 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-FileCopyrightText: 2026 JuniorArias02 */
+
+/*
+ * Ventana de Ajustes (ajustes.html), con el aspecto de Configuración de Windows 11.
+ * Claro u oscuro según Windows. Sin `transition` (regla del proyecto).
+ */
+
+:root {
+    color-scheme: light dark;
+    --ajustes-fondo: #f3f3f3;
+    --ajustes-tarjeta: #fbfbfb;
+    --ajustes-borde: rgba(0, 0, 0, 0.07);
+    --ajustes-texto: #1a1a1a;
+    --ajustes-texto-suave: #5f5f5f;
+    --ajustes-acento: #005fb8;
+    --ajustes-acento-texto: #ffffff;
+    --ajustes-control: rgba(0, 0, 0, 0.04);
+    --ajustes-control-hover: rgba(0, 0, 0, 0.07);
+    --ajustes-interruptor-apagado: rgba(0, 0, 0, 0.45);
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --ajustes-fondo: #202020;
+        --ajustes-tarjeta: #2b2b2b;
+        --ajustes-borde: rgba(255, 255, 255, 0.06);
+        --ajustes-texto: #ffffff;
+        --ajustes-texto-suave: #c5c5c5;
+        --ajustes-acento: #60cdff;
+        --ajustes-acento-texto: #000000;
+        --ajustes-control: rgba(255, 255, 255, 0.06);
+        --ajustes-control-hover: rgba(255, 255, 255, 0.09);
+        --ajustes-interruptor-apagado: rgba(255, 255, 255, 0.6);
+    }
+}
+
+html, body {
+    margin: 0;
+    background: var(--ajustes-fondo);
+    color: var(--ajustes-texto);
+    font-family: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+    font-size: 14px;
+    -webkit-font-smoothing: antialiased;
+}
+
+.ajustes {
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 20px 20px 28px;
+    box-sizing: border-box;
+}
+
+.ajustes-titulo {
+    margin: 0 0 16px;
+    font-size: 26px;
+    font-weight: 600;
+}
+
+.ajustes-seccion {
+    margin: 22px 0 8px;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.ajustes-tarjeta {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--ajustes-borde);
+    border-radius: 8px;
+    background: var(--ajustes-tarjeta);
+}
+
+.ajustes-fila {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 14px 16px;
+    border-top: 1px solid var(--ajustes-borde);
+}
+
+.ajustes-fila:first-child {
+    border-top: none;
+}
+
+.ajustes-fila-debajo {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+}
+
+.ajustes-fila-textos {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.ajustes-fila-titulo {
+    font-weight: 400;
+}
+
+.ajustes-fila-explicacion,
+.ajustes-nota,
+.ajustes-pie,
+.ajustes-buscador-estado,
+.ajustes-resultado-region {
+    font-size: 12px;
+    color: var(--ajustes-texto-suave);
+}
+
+.ajustes-nota {
+    margin: 0;
+    padding: 12px 16px 14px;
+    border-top: 1px solid var(--ajustes-borde);
+}
+
+.ajustes-pie {
+    margin: 18px 4px 0;
+}
+
+/* ── Botones de opción única ── */
+
+.ajustes-grupo-opciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+button {
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+}
+
+.ajustes-opcion {
+    padding: 6px 14px;
+    border: 1px solid var(--ajustes-borde);
+    border-radius: 6px;
+    background: var(--ajustes-control);
+}
+
+.ajustes-opcion:hover {
+    background: var(--ajustes-control-hover);
+}
+
+.ajustes-opcion.ajustes-activo {
+    border-color: var(--ajustes-acento);
+    background: var(--ajustes-acento);
+    color: var(--ajustes-acento-texto);
+}
+
+/* ── Interruptor ── */
+
+.ajustes-interruptor {
+    position: relative;
+    flex-shrink: 0;
+    width: 40px;
+    height: 20px;
+    padding: 0;
+    border: 1px solid var(--ajustes-interruptor-apagado);
+    border-radius: 10px;
+    background: transparent;
+}
+
+.ajustes-interruptor-bolita {
+    position: absolute;
+    top: 3px;
+    left: 4px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--ajustes-interruptor-apagado);
+}
+
+.ajustes-interruptor.ajustes-activo {
+    border-color: var(--ajustes-acento);
+    background: var(--ajustes-acento);
+}
+
+.ajustes-interruptor.ajustes-activo .ajustes-interruptor-bolita {
+    left: 23px;
+    background: var(--ajustes-acento-texto);
+}
+
+/* ── Buscador de ciudad ── */
+
+.ajustes-buscador {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.ajustes-ciudad-actual {
+    font-weight: 600;
+}
+
+.ajustes-entrada {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 7px 10px;
+    border: 1px solid var(--ajustes-borde);
+    border-bottom: 2px solid var(--ajustes-texto-suave);
+    border-radius: 6px;
+    background: var(--ajustes-control);
+    color: inherit;
+    font: inherit;
+    outline: none;
+}
+
+.ajustes-entrada:focus {
+    border-bottom-color: var(--ajustes-acento);
+}
+
+.ajustes-buscador-estado:empty {
+    display: none;
+}
+
+.ajustes-resultados {
+    display: flex;
+    flex-direction: column;
+}
+
+.ajustes-resultados:empty {
+    display: none;
+}
+
+.ajustes-resultado {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+    padding: 8px 10px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    text-align: left;
+}
+
+.ajustes-resultado:hover,
+.ajustes-resultado:focus-visible {
+    background: var(--ajustes-control-hover);
+}

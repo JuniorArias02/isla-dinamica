@@ -1,20 +1,37 @@
 # Isla Dinámica
 
-Extensión para **GNOME Shell 50** que convierte el centro del panel superior en una isla dinámica: una cápsula negra que muestra la hora, la música o un temporizador, y que se transforma para mostrar notificaciones, auriculares, volumen y otros avisos del sistema.
+Una isla dinámica para el escritorio: una cápsula arriba en el centro que muestra la hora, la música o un temporizador, y que se transforma para mostrar notificaciones, auriculares, volumen y otros avisos del sistema.
 
-**Autor:** JuniorArias02 · **UUID:** `isla-dinamica@juniorarias02` · **Compatible con:** GNOME Shell 50 (Wayland)
+| Plataforma | Estado | Dónde |
+| :--- | :--- | :--- |
+| **GNOME Shell 50** (Ubuntu, Fedora…; Wayland) | Publicada | Extensión `isla-dinamica@juniorarias02` ([instalación](#instalación-en-gnome)) |
+| **Windows 11 y 10** | En pruebas (0.5.0) | Programa portable ([más abajo](#windows)) |
+
+Las dos comparten el mismo **núcleo** (estado, lógica y reglas de la isla); cada una pone lo que depende de su sistema.
+
+<p align="center">
+  <img src="capturas/airpods.png" alt="Isla abierta en estilo Liquid Glass: batería de los AirPods y modo de ruido" width="460">
+</p>
+
+| Hora y clima | Música | Windows |
+| :-: | :-: | :-: |
+| <img src="capturas/capsula-hora.png" alt="Cápsula con el clima y la hora, y el círculo con la música" height="47"> | <img src="capturas/capsula-musica.png" alt="Cápsula con la canción que suena y el círculo con los auriculares" height="48"> | <img src="capturas/windows-capsula.png" alt="Cápsula en Windows con el clima, la hora y el temporizador" height="48"> |
+
+**Autor:** JuniorArias02 · **Licencia:** GPL-2.0-or-later
 
 ---
 
-## Funciones
+## Funciones (GNOME)
 
 | | |
 | :--- | :--- |
 | **Cápsula** | Hora, música (portada, título y onda), audio de WhatsApp (vista y página propias, aparte de la música: logo, duración y solo reproducir/pausa) o cuenta atrás. Al arrastrarla se asoma la vista de al lado, siguiendo al puntero, y al soltar pasada la mitad se queda; en los ajustes se puede elegir que cambie al instante. También se cambia deslizando con dos dedos |
 | **Círculo** | Segunda actividad junto a la cápsula: batería de los auriculares, música o temporizador |
-| **Isla abierta** | Con un clic: páginas de Calendario, Música, Notificaciones, Dispositivos y Temporizador |
+| **Isla abierta** | Con un clic: páginas de Calendario, Clima, Música, Notificaciones, Dispositivos y Temporizador |
 | **Calendario** | El mes actual y los próximos eventos de tu calendario de GNOME (Google y demás cuentas en línea). Es la página de la hora |
-| **Notificaciones** | WhatsApp Web, Telegram y todos los avisos del sistema (también los urgentes) con foto del contacto. Los mensajes del mismo chat se agrupan y al tocarlos se abre la conversación |
+| **Eventos y recordatorios** | Toca un día (o el "+") para crear un evento con aviso. Se guarda en el calendario de GNOME y GNOME avisa a su hora |
+| **Clima** | Opcional (apagado por defecto): página con la temperatura, máxima y mínima y las próximas horas, con iconos en color; si se quiere, también junto a la hora. La ciudad se elige en los ajustes (pestaña Clima) |
+| **Notificaciones** | WhatsApp Web, Telegram y todos los avisos del sistema (también los urgentes) con foto del contacto. Los mensajes del mismo chat se agrupan y al tocarlos se abre la conversación. Al abrir WhatsApp o Telegram, sus avisos salen de la isla |
 | **Llamadas** | La llamada que suena (WhatsApp, Meet, Telegram, Teams...) con botón rojo y verde: si la app lo permite, se contesta o se rechaza desde la isla; si no, el verde abre la app. Si la ocultas, queda como un círculo verde junto a la cápsula hasta que deja de sonar. Durante la llamada o videollamada (en Chrome, Brave, Firefox... o en Zoom, Teams, Discord), la cápsula se pone verde con el contador; al tocarla, botones para silenciar el micrófono e ir a la llamada |
 | **"No molestar"** | Silencia también la isla. Opcionalmente, la isla puede seguir avisando en silencio |
 | **AirPods** | Batería de cada auricular y del estuche, detección de oído y modo de ruido (cancelación, normal, transparencia). Funciona con originales y con clones compatibles |
@@ -48,11 +65,11 @@ gnome-shell --version     # GNOME Shell 50.x
 echo $XDG_SESSION_TYPE    # wayland
 ```
 
-En GNOME 49 o anteriores no carga: usa APIs que cambiaron en GNOME 50 (gestos de Clutter, `addTopChrome`, `St.BoxLayout.orientation`). Detalles en [.docs/CONSIDERACIONES_SISTEMA.md](.docs/CONSIDERACIONES_SISTEMA.md#compatibilidad).
+En GNOME 49 o anteriores no carga: usa APIs que cambiaron en GNOME 50 (gestos de Clutter, `addTopChrome`, `St.BoxLayout.orientation`).
 
 ---
 
-## Instalación
+## Instalación en GNOME
 
 ### Desde una versión publicada (recomendado)
 
@@ -64,11 +81,12 @@ gnome-extensions install isla-dinamica@juniorarias02.shell-extension.zip
 
 ### Desde el código
 
-```bash
-git clone https://github.com/JuniorArias02/isla-dinamica.git \
-    ~/.local/share/gnome-shell/extensions/isla-dinamica@juniorarias02
+La extensión está en `plataformas/gnome/` y necesita el núcleo compartido dentro; este script la arma y la instala (no hace falta Node):
 
-glib-compile-schemas ~/.local/share/gnome-shell/extensions/isla-dinamica@juniorarias02/schemas/
+```bash
+git clone https://github.com/JuniorArias02/isla-dinamica.git
+cd isla-dinamica
+./herramientas/instalar-gnome.sh
 ```
 
 En cualquiera de los dos casos: en Wayland, GNOME solo detecta extensiones nuevas al iniciar sesión. Cierra sesión, vuelve a entrar y actívala:
@@ -80,9 +98,9 @@ gnome-extensions enable isla-dinamica@juniorarias02
 ### Actualizar
 
 ```bash
-cd ~/.local/share/gnome-shell/extensions/isla-dinamica@juniorarias02
+cd isla-dinamica
 git pull
-glib-compile-schemas schemas/
+./herramientas/instalar-gnome.sh
 ```
 
 Los cambios de código se cargan al volver a iniciar sesión.
@@ -94,7 +112,8 @@ Los cambios de código se cargan al volver a iniciar sesión.
 | Acción | Resultado |
 | :--- | :--- |
 | Clic en la cápsula | Abre la isla en la página de lo que muestra la cápsula (con la hora: el calendario) |
-| Clic en el calendario | Abre la app Calendario |
+| Clic en un día del calendario (o en "+") | Abre "Nuevo evento" con ese día |
+| Clic en la lista de eventos | Abre la app Calendario |
 | Arrastrar la cápsula a los lados | Se asoma la vista de al lado (hora ↔ música ↔ temporizador). Volver sin soltar deja todo igual; soltar pasada la mitad la cambia. Con el ajuste "Cambiar al instante", al soltar cambia directamente con la transición por el círculo |
 | Dos dedos a los lados sobre la cápsula | Cambia la vista directamente |
 | Clic en el círculo | Intercambia la actividad del círculo con la de la cápsula |
@@ -107,8 +126,6 @@ Los cambios de código se cargan al volver a iniciar sesión.
 | Clic en la portada o el título de la canción | Lleva a la ventana donde suena (la pestaña de YouTube en Brave, Spotify…) |
 | Clic en la barra de progreso | Salta a ese punto de la canción |
 
-La lista completa de gestos está en [.docs/LOGICA_Y_FLUJO.md](.docs/LOGICA_Y_FLUJO.md#3-gestos).
-
 ---
 
 ## Ajustes
@@ -119,8 +136,10 @@ La lista completa de gestos está en [.docs/LOGICA_Y_FLUJO.md](.docs/LOGICA_Y_FL
 gnome-extensions prefs isla-dinamica@juniorarias02
 ```
 
-- **Notificaciones:** modo privado (oculta el texto de los mensajes), avisar con "No molestar", duración en pantalla.
+- **Notificaciones:** modo privado (oculta el texto de los mensajes), avisar con "No molestar", duración en pantalla y cuánto tiempo siguen en la lista (30 min, 1 h, 3 h, 12 h o nunca).
+- **Responder WhatsApp desde la isla (experimental):** conecta la isla con Brave o Chrome y añade su complemento. Con WhatsApp Web abierto en una pestaña, los chats de la lista de notificaciones tienen un botón para responder sin abrir WhatsApp.
 - **Isla:** estilo (**Liquid Glass** o negro clásico), abrir con el puntero encima, cierre automático, ocultar el reloj de Ubuntu, qué pasa al arrastrar la cápsula (asomarse o cambiar al instante), animar aunque las animaciones del sistema estén desactivadas.
+- **Clima:** mostrarlo (no, al abrir la isla o también junto a la hora), la ciudad (buscador) y °C / °F.
 - **Avisos:** volumen y brillo, cargador, "Copiado", "No molestar" y modo avión, capturas y grabaciones de pantalla, llamadas y videollamadas (y ocultar el indicador de grabación de GNOME), puntos de privacidad.
 
 Los cambios se aplican al instante.
@@ -129,9 +148,11 @@ Los cambios se aplican al instante.
 
 ## Privacidad
 
-- No se envía nada fuera del equipo. Toda la información se obtiene por D-Bus y las APIs de GNOME.
+- No se envía nada fuera del equipo, salvo el clima si lo activas: entonces se pide a [Open-Meteo](https://open-meteo.com) o, si no responde, a [MET Norway](https://api.met.no) (gratis, sin cuenta) con solo las coordenadas de la ciudad elegida, cada 30 minutos. El resto de la información se obtiene por D-Bus y las APIs de GNOME.
 - El registro de errores nunca guarda el texto de las notificaciones, solo datos técnicos (aplicación, tipo de imagen).
+- Las respuestas desde la isla van solo a tu navegador, dentro de tu PC; él las envía en tu WhatsApp Web como si las escribieras tú. Ni el texto ni el nombre del chat se guardan en el registro.
 - Los eventos del calendario solo se muestran en la isla; sus títulos nunca se escriben en el registro.
+- Los eventos que creas se guardan solo en tu calendario de GNOME (en tu PC, o en tu cuenta si eliges un calendario en línea). La isla no los envía a ningún otro sitio.
 - Del portapapeles solo se lee el **tipo** (texto, imagen, archivos) y la aplicación, nunca el contenido.
 - Para las llamadas solo se mira **qué app** usa el micrófono y el título de las ventanas. Nunca se escucha ni se graba sonido.
 - Las fotos de los contactos se copian a `~/.cache/isla-dinamica/fotos/` para poder mostrarlas, y la carpeta se vacía en cada inicio.
@@ -156,61 +177,34 @@ También se puede abrir con **clic derecho en la isla → Registro de errores**.
 
 ---
 
-## Estructura
+## Windows
 
-```text
-isla-dinamica/
-├── extension.js          Punto de entrada: crea y conecta las piezas
-├── prefs.js              Ventana de ajustes
-├── metadata.json
-├── stylesheet.css
-├── schemas/              Opciones (GSettings)
-├── recursos/iconos/      Iconos propios
-├── recursos/estilos/     Hojas de cada estilo (ej. cristal.css, Liquid Glass)
-├── pruebas/              Pruebas unitarias y de carga en un GNOME aislado
-├── modulos/
-│   ├── constantes.js     Tiempos, tamaños, prioridades y estados
-│   ├── ajustes.js        Acceso a las opciones del usuario
-│   ├── registro.js       Registro de errores
-│   ├── controlador.js    Máquina de estados y cola de alertas
-│   ├── servicios/        Bluetooth, AirPods, música, notificaciones, energía…
-│   └── ui/               Cápsula, isla, vistas y componentes
-└── .docs/                Documentación técnica
-```
+Versión para **Windows 11** (y 10), en pruebas. Es un programa portable (un solo `.exe`) que se compila desde Ubuntu; cómo probarlo, en [plataformas/windows/paquete/LEEME.md](plataformas/windows/paquete/LEEME.md).
+
+| | |
+| :--- | :--- |
+| **Cápsula y círculo** | Hora, música (portada, título y onda del color de la portada) o cuenta atrás. Con la rueda del ratón o arrastrando se cambia de vista |
+| **Isla abierta** | Calendario (con eventos y recordatorios propios), Clima, Música, Notificaciones y Temporizador |
+| **Notificaciones** | WhatsApp, Telegram y los avisos de Windows, agrupados por chat; al tocarlos se abre la app, y al abrir la app salen de la isla |
+| **Música** | Spotify, YouTube en Chrome/Edge/Brave, el Reproductor de Windows… con portada, barra de progreso y controles |
+| **Avisos** | Volumen, cargador, "Copiado" (nunca se lee lo copiado) y temporizador |
+| **Ajustes** | Ventana propia (clic derecho en la isla o en su icono junto al reloj): clima, estilo y avisos |
+| **Pantalla completa** | Se esconde con vídeos y juegos a pantalla completa |
+
+Fuera de su forma, la isla deja pasar los clics. Los eventos se guardan solo en el PC (Windows no deja que una app normal use su calendario). El registro de errores está en `%LOCALAPPDATA%\isla-dinamica\registro.log`.
 
 ---
 
-## Desarrollo
+## Colaborar
 
-Requisitos: `gjs` (viene con GNOME) y, para la revisión del código, Node.js con npm.
+Cómo está organizado el código, las reglas, cómo probar, compilar y publicar: [CONTRIBUIR.md](CONTRIBUIR.md).
 
 ```bash
-npm install              # una sola vez: instala ESLint
-npm run probar           # revisión del código + esquema + pruebas unitarias (~10 s)
-npm run probar:todo      # lo anterior + carga real en un GNOME Shell aislado (~1,5 min)
-npm run revisar          # solo la revisión del código
-npm run empaquetar       # crea el .zip para publicar en dist/
-npm run probar:paquete   # crea el .zip y lo prueba instalado en un GNOME aislado
+npm install
+npm run probar:todo    # tiene que terminar con "✔ Todo correcto"
 ```
 
-Sin npm, `./pruebas/ejecutar.sh` también funciona (comprueba la sintaxis en lugar de usar ESLint).
-
-Antes de enviar un cambio, `npm run probar:todo` debe terminar con **✔ Todo correcto**.
-
----
-
-## Documentación
-
-| Documento | Contenido |
-| :--- | :--- |
-| [ARQUITECTURA.md](.docs/ARQUITECTURA.md) | Capas, archivos, flujo de datos e integración con el sistema |
-| [LOGICA_Y_FLUJO.md](.docs/LOGICA_Y_FLUJO.md) | Estados, prioridades, gestos y tiempos |
-| [REGLAS_Y_ESTANDARES.md](.docs/REGLAS_Y_ESTANDARES.md) | Normas de código obligatorias para contribuir |
-| [CONSIDERACIONES_SISTEMA.md](.docs/CONSIDERACIONES_SISTEMA.md) | Compatibilidad, pruebas y depuración |
-| [PUBLICACION.md](.docs/PUBLICACION.md) | Cómo publicar una versión en GitHub y en extensions.gnome.org |
-| [NOVEDADES.md](NOVEDADES.md) | Qué trae cada versión |
-
-Antes de modificar el código, lee **REGLAS_Y_ESTANDARES.md**.
+Qué trae cada versión: [NOVEDADES.md](NOVEDADES.md).
 
 ---
 

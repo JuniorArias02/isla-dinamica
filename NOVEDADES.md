@@ -1,5 +1,35 @@
 # Novedades
 
+## 1.3
+
+### Proyecto multiplataforma
+- El repositorio tiene ahora las dos versiones: GNOME (`plataformas/gnome/`) y Windows (`plataformas/windows/`), con un **núcleo común** (`nucleo/`) que tiene la lógica, el estado y las reglas de la isla. Las dos se comportan igual y un arreglo en el núcleo llega a las dos.
+- Una sola guía para colaborar (reglas, pruebas, compilar y publicar): `CONTRIBUIR.md`.
+- Para instalar la extensión desde el código: `./herramientas/instalar-gnome.sh`.
+
+
+### Notificaciones
+- Al abrir WhatsApp, Telegram u otra app de chat, sus mensajes salen de la lista de la isla: ya los viste allí.
+- Nuevo ajuste "Quitar de la lista después de": 30 minutos, 1 hora (por defecto), 3 horas, 12 horas o nunca.
+- Windows: "Avisos solo en la isla" (encendido por defecto). Mientras la isla está abierta, Windows no repite el aviso de las apps que ya salen en la isla; al salir, todo vuelve como estaba.
+- Windows: la foto del contacto también sale cuando Windows deja leer las notificaciones con su método oficial.
+- Windows: el estilo vidrio ahora es claro, como en Ubuntu (antes se veía como un cristal oscuro). Como en Ubuntu, el color de la canción solo tiñe la cápsula con la música y la página Música, y el borde brilla cerca del puntero.
+- Windows: con música del navegador (YouTube en Chrome, Edge o Brave) sale la portada de verdad; el logo que pone el navegador mientras no la tiene ya no se muestra ni tiñe la isla.
+- Responder WhatsApp desde la isla (experimental, Ubuntu): en el aviso o en la lista de notificaciones, el botón ↩ abre una ventanita con los últimos mensajes; escribes y se envía sin abrir WhatsApp. Necesita WhatsApp Web abierto en Brave, Chrome o Edge y su complemento (Ajustes → "Responder WhatsApp desde la isla"). En Windows está, apagado por defecto, a la espera de pruebas.
+- Windows: el menú del clic derecho, en estilo vidrio, usa el mismo vidrio que la isla.
+
+### Clima
+- Página "Clima" en la isla abierta: temperatura, cómo está el cielo, máxima y mínima y las próximas horas, con iconos en color.
+- Si quieres, el icono y la temperatura junto a la hora en la cápsula.
+- Se elige la ciudad en los ajustes (pestaña Clima), con buscador. Apagado por defecto: solo consulta internet si lo activas, y solo envía las coordenadas de la ciudad (Open-Meteo, sin cuenta).
+- Si Open-Meteo no responde, el clima se pide a MET Norway (el instituto de meteorología de Noruega) sin que tengas que hacer nada.
+- Sin internet se queda el último clima con "Sin conexión"; al volver la red se actualiza solo.
+
+### Eventos y recordatorios
+- Toca un día del calendario de la isla (o el "+" junto al mes) para crear un evento: título, día, hora con ruedas, duración o "Todo el día", y cuándo avisar (al empezar, 5, 15 o 30 minutos antes, 1 hora o 1 día antes; en los de todo el día, ese día o el día antes a las 9:00).
+- Se guarda en el calendario de GNOME ("Personal", o el que elijas si tienes más, como Google): aparece en la isla, en el reloj del panel y en la app Calendario.
+- El aviso lo da GNOME a su hora, aunque la isla esté apagada, y la isla lo muestra como una notificación.
+
 ## 1.2
 
 ### Llamadas y videollamadas

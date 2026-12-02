@@ -1,0 +1,209 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-FileCopyrightText: 2026 JuniorArias02 */
+
+/*
+ * Ventana "Responder" (respuesta.html). Oscura como "Nuevo evento", con el verde de enviar
+ * (#30d158) en lugar del rojo del calendario. Sin `transition` (regla del proyecto).
+ */
+
+:root {
+    color-scheme: dark;
+    --respuesta-fondo: #000000;
+    --respuesta-tarjeta: #1c1c1e;
+    --respuesta-control: #2c2c2e;
+    --respuesta-control-hover: #3a3a3c;
+    --respuesta-linea: rgba(255, 255, 255, 0.08);
+    --respuesta-texto: #ffffff;
+    --respuesta-texto-suave: rgba(255, 255, 255, 0.55);
+    --respuesta-acento: #30d158;
+    --respuesta-acento-hover: #4ade74;
+    --respuesta-error: #ff453a;
+    --respuesta-whatsapp: #25d366;
+}
+
+html, body {
+    height: 100%;
+    margin: 0;
+    background: var(--respuesta-fondo);
+    color: var(--respuesta-texto);
+    font-family: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+    font-size: 14px;
+    -webkit-font-smoothing: antialiased;
+}
+
+button, textarea {
+    font: inherit;
+    color: inherit;
+}
+
+button {
+    cursor: pointer;
+}
+
+.respuesta .isla-oculto {
+    display: none;
+}
+
+/* Mensajes con desplazamiento; campo y botones fijos abajo. */
+.respuesta {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+}
+
+.respuesta-cuerpo {
+    flex: 1;
+    overflow-y: auto;
+    padding: 22px 22px 12px;
+}
+
+/* ── Encabezado: foto, nombre y app ── */
+
+.respuesta-encabezado {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.respuesta-avatar {
+    position: relative;
+    flex-shrink: 0;
+    width: 48px;
+    height: 48px;
+}
+
+.respuesta-inicial,
+.respuesta-foto {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+}
+
+.respuesta-inicial {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--respuesta-whatsapp);
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.respuesta-foto {
+    object-fit: cover;
+    background: var(--respuesta-fondo);
+}
+
+.respuesta-textos {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.respuesta-titulo {
+    overflow: hidden;
+    font-size: 19px;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.respuesta-subtitulo {
+    color: var(--respuesta-texto-suave);
+    font-size: 13px;
+}
+
+/* ── Últimos mensajes, como burbujas de chat ── */
+
+.respuesta-mensajes {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    margin-top: 18px;
+}
+
+.respuesta-burbuja {
+    max-width: 85%;
+    margin: 0;
+    padding: 8px 12px;
+    border-radius: 16px 16px 16px 4px;
+    background: var(--respuesta-tarjeta);
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+/* ── Campo y botones ── */
+
+.respuesta-pie {
+    padding: 12px 22px 18px;
+    border-top: 1px solid var(--respuesta-linea);
+    background: var(--respuesta-fondo);
+}
+
+.respuesta-campo {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 12px 14px;
+    border: 1px solid var(--respuesta-linea);
+    border-radius: 14px;
+    background: var(--respuesta-tarjeta);
+    font-size: 15px;
+    resize: none;
+    outline: none;
+}
+
+.respuesta-campo::placeholder {
+    color: var(--respuesta-texto-suave);
+}
+
+.respuesta-campo:focus {
+    border-color: rgba(255, 255, 255, 0.35);
+}
+
+.respuesta-error {
+    margin: 8px 4px 0;
+    color: var(--respuesta-error);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.respuesta-botones {
+    display: flex;
+    gap: 10px;
+    margin-top: 12px;
+}
+
+.respuesta-boton {
+    flex: 1;
+    height: 42px;
+    border: none;
+    border-radius: 999px;
+    background: var(--respuesta-control);
+    font-weight: 600;
+}
+
+.respuesta-boton:hover {
+    background: var(--respuesta-control-hover);
+}
+
+.respuesta-boton.respuesta-enviar {
+    background: var(--respuesta-acento);
+    color: #000000;
+}
+
+.respuesta-boton.respuesta-enviar:hover {
+    background: var(--respuesta-acento-hover);
+}
+
+.respuesta-boton:disabled {
+    cursor: default;
+    opacity: 0.6;
+}
+
+.respuesta-boton:focus-visible {
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.45);
+}

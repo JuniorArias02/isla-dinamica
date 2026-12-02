@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-2.0-or-later -->
+<!-- SPDX-FileCopyrightText: 2026 JuniorArias02 -->
+<!--
+  Opciones de la Isla Dinámica (Autor: JuniorArias02).
+  Se editan desde la ventana de ajustes (prefs.js) y se leen con modulos/ajustes.js.
+  Tras modificar este archivo: glib-compile-schemas extension/schemas/
+-->
+<schemalist gettext-domain="isla-dinamica">
+  <schema id="org.gnome.shell.extensions.isla-dinamica" path="/org/gnome/shell/extensions/isla-dinamica/">
+
+    <!-- ───── Notificaciones ───── -->
+    <key name="notificaciones-privadas" type="b">
+      <default>false</default>
+      <summary>Modo privado</summary>
+      <description>La isla muestra quién escribió, pero no el texto del mensaje.</description>
+    </key>
+    <key name="notificar-en-no-molestar" type="b">
+      <default>false</default>
+      <summary>Avisar con "No molestar"</summary>
+      <description>Con "No molestar" activado, la isla sigue mostrando las notificaciones en silencio.</description>
+    </key>
+    <key name="duracion-notificaciones-ms" type="i">
+      <range min="1500" max="15000"/>
+      <default>4500</default>
+      <summary>Duración de las notificaciones (ms)</summary>
+    </key>
+    <key name="caducidad-notificaciones-min" type="i">
+      <default>60</default>
+      <summary>Quitar las notificaciones de la lista después de (minutos)</summary>
+      <description>0 = nunca. Además, los mensajes de una app de chat salen de la lista al abrir esa app.</description>
+    </key>
+
+    <!-- ───── Isla ───── -->
+    <key name="abrir-con-puntero" type="b">
+      <default>false</default>
+      <summary>Abrir con el puntero encima</summary>
+      <description>Además del clic, la isla se abre al dejar el puntero sobre la cápsula.</description>
+    </key>
+    <key name="tiempo-cierre-ms" type="i">
+      <range min="1000" max="15000"/>
+      <default>3000</default>
+      <summary>Cierre automático (ms)</summary>
+      <description>Tiempo que la isla abierta sigue visible después de que el puntero sale de ella.</description>
+    </key>
+    <key name="ocultar-reloj-gnome" type="b">
+      <default>true</default>
+      <summary>Ocultar el reloj de Ubuntu</summary>
+      <description>La isla muestra la hora; el texto del reloj del panel se oculta.</description>
+    </key>
+    <key name="estilo-isla" type="s">
+      <choices>
+        <choice value="cristal"/>
+        <choice value="clasico"/>
+      </choices>
+      <default>'cristal'</default>
+      <summary>Estilo de la isla</summary>
+      <description>"cristal": Liquid Glass (vidrio translúcido con brillo y borde de luz). "clasico": negro sólido, como la Dynamic Island original.</description>
+    </key>
+    <key name="arrastre-capsula" type="s">
+      <choices>
+        <choice value="asomar"/>
+        <choice value="cambiar"/>
+      </choices>
+      <default>'asomar'</default>
+      <summary>Al arrastrar la cápsula</summary>
+      <description>"asomar": la vista de al lado aparece siguiendo al puntero y se queda al soltar pasada la mitad. "cambiar": la vista cambia al instante al soltar, con la transición por el círculo.</description>
+    </key>
+    <key name="forzar-animaciones" type="b">
+      <default>true</default>
+      <summary>Animaciones siempre</summary>
+      <description>La isla anima aunque el sistema tenga las animaciones desactivadas.</description>
+    </key>
+
+    <!-- ───── Avisos ───── -->
+    <key name="mostrar-volumen-brillo" type="b">
+      <default>true</default>
+      <summary>Volumen y brillo en la isla</summary>
+    </key>
+    <key name="avisar-cargador" type="b">
+      <default>true</default>
+      <summary>Avisar al enchufar o desenchufar el cargador</summary>
+    </key>
+    <key name="avisar-copiado" type="b">
+      <default>true</default>
+      <summary>Avisar al copiar algo</summary>
+    </key>
+    <key name="avisar-modos" type="b">
+      <default>true</default>
+      <summary>Avisar de "No molestar" y modo avión</summary>
+      <description>Aviso breve al activar o desactivar "No molestar" o el modo avión.</description>
+    </key>
+    <key name="avisar-capturas" type="b">
+      <default>true</default>
+      <summary>Capturas y grabaciones de pantalla</summary>
+      <description>Grabación en vivo en la cápsula y avisos de captura (con miniatura) y de grabación terminada.</description>
+    </key>
+    <key name="avisar-llamadas" type="b">
+      <default>true</default>
+      <summary>Llamadas y videollamadas</summary>
+      <description>La llamada que suena (con botones para contestar o rechazar si la app los ofrece) y la llamada en curso con su contador.</description>
+    </key>
+    <key name="ocultar-indicador-grabacion" type="b">
+      <default>true</default>
+      <summary>Ocultar el indicador de grabación de GNOME</summary>
+      <description>Mientras se graba, la isla ya muestra el contador y el botón para detener.</description>
+    </key>
+    <key name="mostrar-privacidad" type="b">
+      <default>true</default>
+      <summary>Puntitos de privacidad</summary>
+      <description>Micrófono, cámara y pantalla en uso.</description>
+    </key>
+
+    <!-- ───── Clima ───── -->
+    <key name="clima-modo" type="s">
+      <choices>
+        <choice value="apagado"/>
+        <choice value="abierta"/>
+        <choice value="reposo"/>
+      </choices>
+      <default>'apagado'</default>
+      <summary>Mostrar el clima</summary>
+      <description>Apagado por defecto (consulta internet). "abierta": página Clima en la isla abierta. "reposo": además, junto a la hora.</description>
+    </key>
+    <key name="clima-unidad" type="s">
+      <choices>
+        <choice value="celsius"/>
+        <choice value="fahrenheit"/>
+      </choices>
+      <default>'celsius'</default>
+      <summary>Unidad de temperatura</summary>
+      <description>Grados Celsius o Fahrenheit.</description>
+    </key>
+    <key name="clima-lugar" type="s">
+      <default>''</default>
+      <summary>Ciudad del clima</summary>
+      <description>JSON {nombre, region, pais, latitud, longitud} de la ciudad elegida, o vacío.</description>
+    </key>
+
+    <!-- ───── Estado (no aparece en la ventana de ajustes) ───── -->
+    <key name="ultima-duracion-temporizador-s" type="i">
+      <range min="1" max="86399"/>
+      <default>300</default>
+      <summary>Última duración del temporizador (segundos)</summary>
+      <description>Las ruedas del temporizador empiezan en este valor.</description>
+    </key>
+  </schema>
+</schemalist>

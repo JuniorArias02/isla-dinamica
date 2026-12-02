@@ -1,0 +1,1378 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-FileCopyrightText: 2026 JuniorArias02 */
+
+/*
+ * Estilos base de la Isla Dinámica para Windows (negro clásico). Todas las clases llevan
+ * el prefijo isla-. Lo propio de otro estilo va en su hoja (cristal.css), bajo su clase.
+ * Paleta: negro #000, blancos con transparencia, verde #30d158, amarillo #ffd60a,
+ * rojo #ff453a, naranja #ff9f0a, azul #0a84ff.
+ *
+ * Sin `transition`: todas las animaciones pasan por ui/movimiento.js.
+ */
+
+/* Colores que se animan (la portada tiñe la isla y la onda): registrados como <color>. */
+@property --isla-tinte-arriba { syntax: '<color>'; inherits: true; initial-value: rgba(0, 0, 0, 0); }
+@property --isla-tinte-abajo { syntax: '<color>'; inherits: true; initial-value: rgba(0, 0, 0, 0); }
+@property --isla-acento { syntax: '<color>'; inherits: true; initial-value: rgba(255, 255, 255, 0.9); }
+@property --isla-luz { syntax: '<number>'; inherits: true; initial-value: 0; }
+
+html, body {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: transparent;
+}
+
+body {
+    font-family: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+    color: #ffffff;
+    user-select: none;
+    -webkit-user-select: none;
+    cursor: default;
+    -webkit-font-smoothing: antialiased;
+}
+
+.isla-raiz {
+    position: relative;
+    width: 100%;
+    height: 100%;
+}
+
+.isla-raiz .isla-oculto {
+    display: none;
+}
+
+/* ───────────── Forma, capas y círculo ───────────── */
+
+.isla-zona {
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    translate: -50% 0;
+    display: flex;
+    align-items: flex-start;
+}
+
+.isla-forma {
+    position: relative;
+    overflow: hidden;
+    flex-shrink: 0;
+    background-color: #000000;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.10), 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+
+.isla-capa {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    translate: -50% 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform-origin: 50% 0;
+}
+
+.isla-burbuja {
+    width: 34px;
+    height: 34px;
+    margin-left: 6px;
+    flex-shrink: 0;
+    overflow: hidden;
+    border-radius: 50%;
+    background-color: #000000;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.10), 0 4px 14px rgba(0, 0, 0, 0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.isla-burbuja-contenido {
+    width: 34px;
+    height: 34px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.isla-medidor {
+    position: absolute;
+    left: -10000px;
+    top: 0;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+.isla-medidor-libre {
+    width: max-content;
+}
+
+/* ───────────── Iconos (máscara: toman el color del texto) ───────────── */
+
+.isla-icono {
+    display: inline-block;
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    background-color: currentColor;
+    -webkit-mask-position: center;
+    mask-position: center;
+    -webkit-mask-size: contain;
+    mask-size: contain;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+}
+
+.isla-icono-mini {
+    width: 12px;
+    height: 12px;
+}
+
+.isla-icono-anterior { -webkit-mask-image: url(../iconos/anterior-symbolic.svg); mask-image: url(../iconos/anterior-symbolic.svg); }
+.isla-icono-auriculares { -webkit-mask-image: url(../iconos/auriculares-symbolic.svg); mask-image: url(../iconos/auriculares-symbolic.svg); }
+.isla-icono-avion { -webkit-mask-image: url(../iconos/avion-symbolic.svg); mask-image: url(../iconos/avion-symbolic.svg); }
+.isla-icono-bateria { -webkit-mask-image: url(../iconos/bateria-symbolic.svg); mask-image: url(../iconos/bateria-symbolic.svg); }
+.isla-icono-brillo { -webkit-mask-image: url(../iconos/brillo-symbolic.svg); mask-image: url(../iconos/brillo-symbolic.svg); }
+.isla-icono-camara { -webkit-mask-image: url(../iconos/camara-symbolic.svg); mask-image: url(../iconos/camara-symbolic.svg); }
+.isla-icono-calendario { -webkit-mask-image: url(../iconos/calendario-symbolic.svg); mask-image: url(../iconos/calendario-symbolic.svg); }
+.isla-icono-campana { -webkit-mask-image: url(../iconos/campana-symbolic.svg); mask-image: url(../iconos/campana-symbolic.svg); }
+.isla-icono-captura { -webkit-mask-image: url(../iconos/captura-symbolic.svg); mask-image: url(../iconos/captura-symbolic.svg); }
+.isla-icono-cerrar { -webkit-mask-image: url(../iconos/cerrar-symbolic.svg); mask-image: url(../iconos/cerrar-symbolic.svg); }
+.isla-icono-check { -webkit-mask-image: url(../iconos/check-symbolic.svg); mask-image: url(../iconos/check-symbolic.svg); }
+.isla-icono-colgar { -webkit-mask-image: url(../iconos/colgar-symbolic.svg); mask-image: url(../iconos/colgar-symbolic.svg); }
+.isla-icono-detener { -webkit-mask-image: url(../iconos/detener-symbolic.svg); mask-image: url(../iconos/detener-symbolic.svg); }
+.isla-icono-enviar { -webkit-mask-image: url(../iconos/enviar-symbolic.svg); mask-image: url(../iconos/enviar-symbolic.svg); }
+.isla-icono-estuche { -webkit-mask-image: url(../iconos/estuche-symbolic.svg); mask-image: url(../iconos/estuche-symbolic.svg); }
+.isla-icono-grabar { -webkit-mask-image: url(../iconos/grabar-symbolic.svg); mask-image: url(../iconos/grabar-symbolic.svg); }
+.isla-icono-luna { -webkit-mask-image: url(../iconos/luna-symbolic.svg); mask-image: url(../iconos/luna-symbolic.svg); }
+.isla-icono-mas { -webkit-mask-image: url(../iconos/mas-symbolic.svg); mask-image: url(../iconos/mas-symbolic.svg); }
+.isla-icono-microfono { -webkit-mask-image: url(../iconos/microfono-symbolic.svg); mask-image: url(../iconos/microfono-symbolic.svg); }
+.isla-icono-microfono-silenciado { -webkit-mask-image: url(../iconos/microfono-silenciado-symbolic.svg); mask-image: url(../iconos/microfono-silenciado-symbolic.svg); }
+.isla-icono-nota { -webkit-mask-image: url(../iconos/nota-symbolic.svg); mask-image: url(../iconos/nota-symbolic.svg); }
+.isla-icono-pausa { -webkit-mask-image: url(../iconos/pausa-symbolic.svg); mask-image: url(../iconos/pausa-symbolic.svg); }
+.isla-icono-rayo { -webkit-mask-image: url(../iconos/rayo-symbolic.svg); mask-image: url(../iconos/rayo-symbolic.svg); }
+.isla-icono-reproducir { -webkit-mask-image: url(../iconos/reproducir-symbolic.svg); mask-image: url(../iconos/reproducir-symbolic.svg); }
+.isla-icono-ruido-apagado { -webkit-mask-image: url(../iconos/ruido-apagado-symbolic.svg); mask-image: url(../iconos/ruido-apagado-symbolic.svg); }
+.isla-icono-ruido-cancelacion { -webkit-mask-image: url(../iconos/ruido-cancelacion-symbolic.svg); mask-image: url(../iconos/ruido-cancelacion-symbolic.svg); }
+.isla-icono-ruido-transparencia { -webkit-mask-image: url(../iconos/ruido-transparencia-symbolic.svg); mask-image: url(../iconos/ruido-transparencia-symbolic.svg); }
+.isla-icono-siguiente { -webkit-mask-image: url(../iconos/siguiente-symbolic.svg); mask-image: url(../iconos/siguiente-symbolic.svg); }
+.isla-icono-responder { -webkit-mask-image: url(../iconos/responder-symbolic.svg); mask-image: url(../iconos/responder-symbolic.svg); }
+.isla-icono-telefono { -webkit-mask-image: url(../iconos/telefono-symbolic.svg); mask-image: url(../iconos/telefono-symbolic.svg); }
+.isla-icono-temporizador { -webkit-mask-image: url(../iconos/temporizador-symbolic.svg); mask-image: url(../iconos/temporizador-symbolic.svg); }
+.isla-icono-volumen { -webkit-mask-image: url(../iconos/volumen-symbolic.svg); mask-image: url(../iconos/volumen-symbolic.svg); }
+.isla-icono-volumen-silenciado { -webkit-mask-image: url(../iconos/volumen-silenciado-symbolic.svg); mask-image: url(../iconos/volumen-silenciado-symbolic.svg); }
+
+/* ───────────── Cápsula ───────────── */
+
+.isla-pildora {
+    display: flex;
+    align-items: center;
+    height: 34px;
+}
+
+.isla-pildora-vista {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 34px;
+    padding: 0 16px;
+    white-space: nowrap;
+}
+
+.isla-pildora-reposo {
+    min-width: 60px;
+    justify-content: center;
+}
+
+.isla-pildora-clima {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-right: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.isla-pildora-hora {
+    font-size: 13.5px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.2px;
+}
+
+.isla-pildora-musica,
+.isla-pildora-audio {
+    padding: 0 14px 0 5px;
+}
+
+.isla-pildora-audio {
+    padding-left: 12px;
+}
+
+.isla-pildora-titulo {
+    max-width: 150px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 12.5px;
+    font-weight: 700;
+}
+
+.isla-pildora-icono-audio {
+    color: #30d158;
+}
+
+.isla-pildora-temporizador {
+    color: #ff9f0a;
+}
+
+.isla-pildora-cuenta {
+    font-size: 13.5px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.isla-pildora-temporizador.isla-pausado {
+    color: rgba(255, 159, 10, 0.55);
+}
+
+/* ───────────── Portada ───────────── */
+
+.isla-caratula {
+    position: relative;
+    flex-shrink: 0;
+    overflow: hidden;
+    display: grid;
+    place-items: center;
+    background-color: rgba(255, 255, 255, 0.12);
+}
+
+.isla-caratula-imagen {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.isla-caratula-vacia .isla-caratula-imagen {
+    display: none;
+}
+
+.isla-caratula-relleno {
+    color: rgba(255, 255, 255, 0.5);
+}
+
+.isla-caratula-mini {
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+}
+
+.isla-caratula-burbuja {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+}
+
+.isla-caratula-grande {
+    width: 64px;
+    height: 64px;
+    border-radius: 14px;
+}
+
+.isla-caratula-grande .isla-caratula-relleno {
+    width: 28px;
+    height: 28px;
+}
+
+/* ───────────── Esqueleto de carga (cambio de canción) ───────────── */
+
+.isla-esqueleto {
+    display: block;
+    flex-shrink: 0;
+    border-radius: 6px;
+    background-color: rgba(255, 255, 255, 0.22);
+}
+
+.isla-esqueleto-capsula {
+    width: 72px;
+    height: 10px;
+}
+
+.isla-esqueleto-titulo {
+    width: 150px;
+    height: 14px;
+    margin: 2px 0;
+}
+
+.isla-esqueleto-artista {
+    width: 96px;
+    height: 11px;
+    margin-top: 6px;
+    background-color: rgba(255, 255, 255, 0.14);
+}
+
+.isla-caratula-cargando {
+    background-color: rgba(255, 255, 255, 0.16);
+}
+
+.isla-caratula-cargando .isla-caratula-imagen,
+.isla-caratula-cargando .isla-caratula-relleno {
+    visibility: hidden;
+}
+
+/* ───────────── Onda ───────────── */
+
+.isla-onda {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    height: 16px;
+}
+
+.isla-onda-barra {
+    width: 3px;
+    height: 16px;
+    border-radius: 2px;
+    background-color: var(--isla-acento);
+    transform: scaleY(0.5);
+}
+
+.isla-onda-quieta .isla-onda-barra {
+    transform: scaleY(0.22);
+}
+
+/* ───────────── Aro ───────────── */
+
+.isla-anillo {
+    --isla-color-aro: #30d158;
+    position: relative;
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+}
+
+.isla-anillo-svg {
+    width: 100%;
+    height: 100%;
+    rotate: -90deg;
+}
+
+.isla-anillo-fondo,
+.isla-anillo-aro {
+    fill: none;
+    stroke-width: 3.4;
+}
+
+.isla-anillo-fondo {
+    stroke: rgba(255, 255, 255, 0.16);
+}
+
+.isla-anillo-aro {
+    stroke: var(--isla-color-aro);
+    stroke-linecap: round;
+}
+
+.isla-anillo-centro {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.isla-anillo-texto {
+    font-size: 11px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.isla-anillo-temporizador {
+    --isla-color-aro: #ff9f0a;
+    color: #ff9f0a;
+}
+
+.isla-burbuja .isla-anillo {
+    width: 28px;
+    height: 28px;
+}
+
+.isla-burbuja-audio {
+    color: #30d158;
+}
+
+/* ───────────── Barras ───────────── */
+
+.isla-barra {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    height: 6px;
+    overflow: hidden;
+    border-radius: 3px;
+    background-color: rgba(255, 255, 255, 0.18);
+}
+
+.isla-barra-relleno {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background-color: #ffffff;
+    transform-origin: 0 50%;
+    transform: scaleX(0);
+}
+
+.isla-barra-progreso .isla-barra-relleno {
+    background-color: var(--isla-acento);
+}
+
+.isla-barra-progreso.isla-buscable {
+    cursor: pointer;
+}
+
+/* ───────────── Botones ───────────── */
+
+.isla-boton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    flex-shrink: 0;
+    border: 0;
+    padding: 0;
+    margin: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+.isla-boton:active {
+    scale: 0.93;
+}
+
+.isla-boton:disabled {
+    opacity: 0.35;
+    cursor: default;
+    scale: 1;
+}
+
+.isla-boton-pastilla {
+    height: 32px;
+    padding: 0 14px;
+    border-radius: 16px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.isla-boton-redondo {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+}
+
+.isla-boton-claro {
+    background-color: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+}
+
+.isla-boton-claro:hover {
+    background-color: rgba(255, 255, 255, 0.22);
+}
+
+.isla-boton-naranja {
+    background-color: rgba(255, 159, 10, 0.22);
+    color: #ff9f0a;
+}
+
+.isla-boton-naranja:hover {
+    background-color: rgba(255, 159, 10, 0.32);
+}
+
+.isla-boton-control {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    color: #ffffff;
+}
+
+.isla-boton-control:hover {
+    background-color: rgba(255, 255, 255, 0.10);
+}
+
+.isla-boton-control .isla-icono {
+    width: 22px;
+    height: 22px;
+}
+
+.isla-boton-control-grande {
+    width: 52px;
+    height: 52px;
+}
+
+.isla-boton-control-grande .isla-icono {
+    width: 28px;
+    height: 28px;
+}
+
+/* ───────────── Alertas ───────────── */
+
+.isla-alerta {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 14px 16px;
+}
+
+.isla-alerta-compacta {
+    min-height: 44px;
+    padding: 8px 18px;
+}
+
+.isla-alerta-circulo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background-color: rgba(255, 255, 255, 0.12);
+}
+
+.isla-alerta-icono {
+    width: 20px;
+    height: 20px;
+}
+
+.isla-alerta-textos {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    flex: 1;
+    min-width: 0;
+}
+
+.isla-alerta-titulo,
+.isla-alerta-detalle {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.isla-alerta-titulo {
+    font-size: 14px;
+    font-weight: 650;
+}
+
+.isla-alerta-detalle {
+    font-size: 12.5px;
+    color: rgba(255, 255, 255, 0.62);
+}
+
+.isla-anillo-alerta {
+    width: 40px;
+    height: 40px;
+}
+
+.isla-indicador-icono {
+    width: 18px;
+    height: 18px;
+}
+
+.isla-indicador-porcentaje {
+    width: 28px;
+    text-align: right;
+    font-size: 13px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+}
+
+.isla-alerta-indicador.isla-silenciado .isla-indicador-icono {
+    color: rgba(255, 255, 255, 0.55);
+}
+
+.isla-alerta-energia.isla-enchufado .isla-alerta-circulo {
+    background-color: rgba(48, 209, 88, 0.20);
+    color: #30d158;
+}
+
+.isla-alerta-energia.isla-bateria-baja .isla-anillo {
+    --isla-color-aro: #ff453a;
+}
+
+.isla-alerta-energia.isla-bateria-baja.isla-enchufado .isla-anillo {
+    --isla-color-aro: #30d158;
+}
+
+.isla-alerta-bluetooth .isla-alerta-circulo {
+    background-color: rgba(10, 132, 255, 0.22);
+    color: #0a84ff;
+}
+
+.isla-alerta-bluetooth.isla-desconectado .isla-alerta-circulo {
+    background-color: rgba(255, 255, 255, 0.12);
+    color: rgba(255, 255, 255, 0.6);
+}
+
+.isla-portapapeles-icono {
+    width: 18px;
+    height: 18px;
+    color: #30d158;
+}
+
+.isla-alerta-portapapeles .isla-alerta-titulo {
+    flex-shrink: 0;
+}
+
+.isla-alerta-portapapeles .isla-alerta-detalle {
+    margin-left: auto;
+}
+
+.isla-alerta-temporizador .isla-alerta-circulo {
+    background-color: rgba(255, 159, 10, 0.22);
+    color: #ff9f0a;
+}
+
+/* ───────────── Notificaciones ───────────── */
+
+.isla-avatar {
+    --isla-color-avatar: #48484a;
+    position: relative;
+    flex-shrink: 0;
+    width: 32px;
+    height: 32px;
+    align-self: flex-start;
+}
+
+.isla-avatar-grande {
+    width: 42px;
+    height: 42px;
+}
+
+.isla-avatar-inicial,
+.isla-avatar-foto {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+}
+
+.isla-avatar-inicial {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--isla-color-avatar);
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.isla-avatar-grande .isla-avatar-inicial {
+    font-size: 18px;
+}
+
+.isla-avatar-foto {
+    object-fit: cover;
+    background-color: #000000;
+}
+
+.isla-avatar-insignia {
+    position: absolute;
+    right: -3px;
+    bottom: -3px;
+    width: 16px;
+    height: 16px;
+    border-radius: 5px;
+    box-shadow: 0 0 0 2px #000000;
+    background-color: #000000;
+    object-fit: cover;
+}
+
+.isla-avatar-app-whatsapp { --isla-color-avatar: #25d366; }
+.isla-avatar-app-telegram { --isla-color-avatar: #2aabee; }
+.isla-avatar-app-discord { --isla-color-avatar: #5865f2; }
+.isla-avatar-color-0 { --isla-color-avatar: #0a84ff; }
+.isla-avatar-color-1 { --isla-color-avatar: #ff9f0a; }
+.isla-avatar-color-2 { --isla-color-avatar: #bf5af2; }
+.isla-avatar-color-3 { --isla-color-avatar: #ff453a; }
+.isla-avatar-color-4 { --isla-color-avatar: #30d158; }
+.isla-avatar-color-5 { --isla-color-avatar: #64d2ff; }
+
+.isla-alerta-notificacion {
+    align-items: flex-start;
+}
+
+.isla-notificacion-cabecera {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+}
+
+.isla-notificacion-titulo,
+.isla-fila-titulo {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.isla-notificacion-meta,
+.isla-fila-meta {
+    flex-shrink: 0;
+    font-size: 11.5px;
+    color: rgba(255, 255, 255, 0.5);
+}
+
+.isla-notificacion-contador {
+    font-size: 12px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.55);
+}
+
+.isla-notificacion-cuerpo {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    font-size: 13px;
+    line-height: 1.3;
+    color: rgba(255, 255, 255, 0.85);
+    overflow-wrap: anywhere;
+}
+
+.isla-notificacion-lineas {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+.isla-notificacion-linea {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.5);
+}
+
+.isla-notificacion-linea.isla-ultima {
+    color: rgba(255, 255, 255, 0.92);
+}
+
+/* Página */
+
+.isla-notificaciones-cabecera {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+}
+
+.isla-boton-borrar {
+    height: 26px;
+    padding: 0 12px;
+    font-size: 12px;
+}
+
+.isla-lista-notificaciones {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.isla-fila-notificacion {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 7px 8px;
+    border-radius: 14px;
+    cursor: pointer;
+}
+
+.isla-fila-notificacion:hover {
+    background-color: rgba(255, 255, 255, 0.08);
+}
+
+.isla-fila-textos {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    flex: 1;
+    min-width: 0;
+}
+
+.isla-fila-titulo {
+    font-size: 13px;
+    font-weight: 650;
+}
+
+.isla-fila-cuerpo {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 12.5px;
+    color: rgba(255, 255, 255, 0.7);
+}
+
+.isla-fila-cerrar {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    color: rgba(255, 255, 255, 0.5);
+}
+
+.isla-fila-cerrar:hover {
+    background-color: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+}
+
+/* Botón ↩ "Responder" (solo si se puede responder desde la isla). */
+.isla-fila-responder {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    color: rgba(255, 255, 255, 0.55);
+}
+
+.isla-fila-responder:hover {
+    background-color: rgba(255, 255, 255, 0.14);
+    color: #30d158;
+}
+
+.isla-alerta-responder {
+    align-self: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background-color: rgba(255, 255, 255, 0.12);
+    color: #ffffff;
+}
+
+.isla-alerta-responder:hover {
+    background-color: #30d158;
+}
+
+.isla-notificaciones-mas {
+    display: block;
+    margin-top: 4px;
+    text-align: center;
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.5);
+}
+
+/* ───────────── Isla abierta ───────────── */
+
+.isla-expandida {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 18px 20px 12px;
+}
+
+.isla-carrusel {
+    width: 100%;
+    overflow: hidden;
+}
+
+.isla-carrusel-pista {
+    display: flex;
+    align-items: flex-start;
+}
+
+.isla-pagina {
+    flex: 0 0 100%;
+    box-sizing: border-box;
+    min-width: 0;
+}
+
+.isla-pagina-titulo {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.55);
+}
+
+.isla-carrusel-puntos {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    margin-top: 12px;
+}
+
+.isla-carrusel-punto {
+    width: 6px;
+    height: 6px;
+    padding: 0;
+    border: 0;
+    border-radius: 3px;
+    background-color: rgba(255, 255, 255, 0.30);
+    cursor: pointer;
+}
+
+.isla-carrusel-punto.isla-activo {
+    width: 16px;
+    background-color: #ffffff;
+}
+
+/* Música */
+
+.isla-musica-cabecera {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    cursor: pointer;
+}
+
+.isla-musica-textos {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    flex: 1;
+    min-width: 0;
+}
+
+.isla-musica-titulo,
+.isla-musica-artista {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.isla-musica-titulo {
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.isla-musica-artista {
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.6);
+}
+
+.isla-musica-progreso {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 16px;
+}
+
+.isla-musica-tiempo {
+    width: 40px;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    color: rgba(255, 255, 255, 0.55);
+}
+
+.isla-musica-tiempo:last-child {
+    text-align: right;
+}
+
+.isla-musica-controles {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 28px;
+    margin-top: 8px;
+}
+
+/* Temporizador */
+
+.isla-temporizador-eleccion {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    padding: 4px 0;
+}
+
+.isla-temporizador-atajos {
+    display: flex;
+    gap: 8px;
+}
+
+.isla-temporizador-iniciar {
+    min-width: 160px;
+}
+
+.isla-temporizador-marcha {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 22px;
+}
+
+.isla-anillo-pagina {
+    width: 104px;
+    height: 104px;
+}
+
+.isla-temporizador-cuenta {
+    font-size: 21px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.isla-temporizador-botones {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+/* Calendario */
+
+.isla-pagina-calendario {
+    display: flex;
+    gap: 18px;
+    min-height: 186px;
+}
+
+.isla-calendario-izquierda {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 196px;
+    flex-shrink: 0;
+}
+
+.isla-calendario-encabezado {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-left: 4px;
+}
+
+.isla-calendario-mes {
+    font-size: 11px;
+    font-weight: 800;
+    color: #ff453a;
+}
+
+.isla-calendario-nuevo {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    color: #ff453a;
+    background-color: rgba(255, 69, 58, 0.16);
+}
+
+.isla-calendario-nuevo:hover {
+    background-color: rgba(255, 69, 58, 0.30);
+}
+
+.isla-calendario-nuevo .isla-icono {
+    width: 13px;
+    height: 13px;
+}
+
+.isla-calendario-cuadricula {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 1px;
+}
+
+.isla-calendario-cabecera {
+    padding-bottom: 2px;
+    text-align: center;
+    font-size: 10px;
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.45);
+}
+
+.isla-calendario-celda {
+    flex-direction: column;
+    gap: 1px;
+    height: 23px;
+    border-radius: 8px;
+}
+
+.isla-calendario-celda:hover {
+    background-color: rgba(255, 255, 255, 0.10);
+}
+
+.isla-calendario-numero {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    font-size: 11.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.isla-calendario-celda.isla-otro-mes .isla-calendario-numero {
+    color: rgba(255, 255, 255, 0.28);
+}
+
+.isla-calendario-celda.isla-hoy .isla-calendario-numero {
+    background-color: #ff453a;
+    font-weight: 800;
+}
+
+.isla-calendario-punto {
+    width: 4px;
+    height: 4px;
+    border-radius: 2px;
+    background-color: transparent;
+}
+
+.isla-calendario-celda.isla-con-eventos .isla-calendario-punto {
+    background-color: rgba(255, 255, 255, 0.55);
+}
+
+.isla-calendario-celda.isla-hoy .isla-calendario-punto {
+    background-color: transparent;
+}
+
+.isla-calendario-eventos {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex: 1;
+    min-width: 0;
+}
+
+.isla-calendario-encabezado-dia {
+    padding-top: 3px;
+    font-size: 10px;
+    font-weight: 800;
+    color: rgba(255, 255, 255, 0.45);
+}
+
+.isla-calendario-evento {
+    display: flex;
+    gap: 8px;
+}
+
+.isla-calendario-barra {
+    width: 3px;
+    flex-shrink: 0;
+    border-radius: 2px;
+    background-color: #ff453a;
+}
+
+.isla-calendario-evento-textos {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.isla-calendario-titulo {
+    overflow: hidden;
+    font-size: 13px;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.isla-calendario-hora,
+.isla-calendario-mas,
+.isla-calendario-vacio-detalle {
+    font-size: 11.5px;
+    color: rgba(255, 255, 255, 0.55);
+}
+
+.isla-calendario-mas {
+    font-weight: 700;
+}
+
+.isla-calendario-vacio {
+    padding-top: 26px;
+    font-size: 13px;
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.85);
+}
+
+/* ───────────── Aviso de un evento ───────────── */
+
+.isla-alerta-recordatorio .isla-alerta-circulo {
+    background-color: rgba(255, 69, 58, 0.20);
+    color: #ff453a;
+}
+
+/* ───────────── Menú del clic derecho ───────────── */
+
+.isla-menu {
+    position: absolute;
+    top: 52px;
+    left: 50%;
+    translate: -50% 0;
+    display: flex;
+    flex-direction: column;
+    min-width: 230px;
+    padding: 6px;
+    border-radius: 14px;
+    background-color: rgba(28, 28, 30, 0.97);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.10), 0 10px 30px rgba(0, 0, 0, 0.5);
+}
+
+.isla-menu-opcion {
+    justify-content: flex-start;
+    width: 100%;
+    padding: 9px 12px;
+    border-radius: 9px;
+    font-size: 13px;
+    text-align: left;
+}
+
+.isla-menu-opcion:hover {
+    background-color: rgba(255, 255, 255, 0.10);
+}
+
+.isla-menu-separador {
+    height: 1px;
+    margin: 4px 8px;
+    background-color: rgba(255, 255, 255, 0.10);
+}
+
+/* ───────────── Solo en el modo demostración (navegador): un fondo de escritorio ───────────── */
+
+.isla-demostracion {
+    background: linear-gradient(135deg, #3a6186 0%, #89253e 100%);
+}
+
+/* ───────────── Clima ───────────── */
+
+/* Iconos en color (iconos/clima/*.svg): el dibujo va como fondo, no como máscara. */
+.isla-clima-icono {
+    display: inline-block;
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: contain;
+}
+
+.isla-clima-icono-mini { width: 16px; height: 16px; }
+.isla-clima-icono-hora { width: 26px; height: 26px; }
+.isla-clima-icono-grande { width: 56px; height: 56px; }
+
+.isla-clima-icono[data-icono="sol"] { background-image: url(../iconos/clima/sol.svg); }
+.isla-clima-icono[data-icono="luna"] { background-image: url(../iconos/clima/luna.svg); }
+.isla-clima-icono[data-icono="sol-nubes"] { background-image: url(../iconos/clima/sol-nubes.svg); }
+.isla-clima-icono[data-icono="luna-nubes"] { background-image: url(../iconos/clima/luna-nubes.svg); }
+.isla-clima-icono[data-icono="nubes"] { background-image: url(../iconos/clima/nubes.svg); }
+.isla-clima-icono[data-icono="niebla"] { background-image: url(../iconos/clima/niebla.svg); }
+.isla-clima-icono[data-icono="llovizna"] { background-image: url(../iconos/clima/llovizna.svg); }
+.isla-clima-icono[data-icono="lluvia"] { background-image: url(../iconos/clima/lluvia.svg); }
+.isla-clima-icono[data-icono="nieve"] { background-image: url(../iconos/clima/nieve.svg); }
+.isla-clima-icono[data-icono="tormenta"] { background-image: url(../iconos/clima/tormenta.svg); }
+
+.isla-pagina-clima {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.isla-clima-cabecera {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.isla-clima-lugar {
+    min-width: 0;
+    overflow: hidden;
+    font-size: 14px;
+    font-weight: 700;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.isla-clima-meta {
+    flex-shrink: 0;
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.5);
+}
+
+.isla-clima-principal {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.isla-clima-temperatura {
+    font-size: 46px;
+    font-weight: 300;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -1px;
+}
+
+.isla-esqueleto-clima-temperatura {
+    width: 72px;
+    height: 40px;
+    border-radius: 12px;
+}
+
+.isla-clima-resumen {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    margin-left: 4px;
+}
+
+.isla-clima-descripcion {
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.isla-clima-extremos {
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.6);
+    font-variant-numeric: tabular-nums;
+}
+
+.isla-clima-horas {
+    display: flex;
+    justify-content: space-between;
+    padding: 10px 6px 2px;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.isla-clima-hora {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    min-width: 48px;
+}
+
+.isla-clima-hora-etiqueta {
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.6);
+    font-variant-numeric: tabular-nums;
+}
+
+.isla-clima-hora:first-child .isla-clima-hora-etiqueta {
+    color: #ffffff;
+    font-weight: 600;
+}
+
+.isla-clima-hora-temperatura {
+    font-size: 14px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.isla-clima-aviso {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 6px 0 4px;
+}
+
+.isla-clima-aviso-texto {
+    font-size: 14px;
+    color: rgba(255, 255, 255, 0.75);
+}

@@ -1,0 +1,284 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-FileCopyrightText: 2026 JuniorArias02 */
+
+/*
+ * Ventana "Nuevo evento" (evento.html). Siempre oscura, con los colores de la isla
+ * (negro, blancos con transparencia y rojo #ff453a del calendario). Sin `transition`
+ * (regla del proyecto).
+ */
+
+:root {
+    color-scheme: dark;
+    --evento-fondo: #000000;
+    --evento-tarjeta: #1c1c1e;
+    --evento-control: #2c2c2e;
+    --evento-control-hover: #3a3a3c;
+    --evento-linea: rgba(255, 255, 255, 0.08);
+    --evento-texto: #ffffff;
+    --evento-texto-suave: rgba(255, 255, 255, 0.55);
+    --evento-acento: #ff453a;
+    --evento-acento-hover: #ff6259;
+}
+
+html, body {
+    height: 100%;
+    margin: 0;
+    background: var(--evento-fondo);
+    color: var(--evento-texto);
+    font-family: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+    font-size: 14px;
+    -webkit-font-smoothing: antialiased;
+}
+
+button, input, select {
+    font: inherit;
+    color: inherit;
+}
+
+button {
+    cursor: pointer;
+}
+
+.evento-fila[hidden] {
+    display: none;
+}
+
+/* Cuerpo con desplazamiento y botones fijos abajo. */
+.evento {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+}
+
+.evento-cuerpo {
+    flex: 1;
+    overflow-y: auto;
+    padding: 22px 22px 12px;
+}
+
+.evento-encabezado {
+    margin: 0 0 14px;
+    font-size: 24px;
+    font-weight: 700;
+}
+
+.evento-titulo {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 12px 14px;
+    border: 1px solid var(--evento-linea);
+    border-radius: 12px;
+    background: var(--evento-tarjeta);
+    font-size: 15px;
+    outline: none;
+}
+
+.evento-titulo::placeholder {
+    color: var(--evento-texto-suave);
+}
+
+.evento-titulo:focus {
+    border-color: rgba(255, 255, 255, 0.35);
+}
+
+.evento-tarjeta {
+    margin-top: 12px;
+    border-radius: 14px;
+    background: var(--evento-tarjeta);
+}
+
+/* ── Filas: nombre a la izquierda, control a la derecha ── */
+
+.evento-fila {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 50px;
+    padding: 0 14px;
+    border-top: 1px solid var(--evento-linea);
+}
+
+.evento-fila:first-child {
+    border-top: none;
+}
+
+.evento-fila-nombre {
+    font-weight: 600;
+}
+
+.evento-control {
+    width: 170px;
+    box-sizing: border-box;
+    padding: 6px 10px;
+    border: none;
+    border-radius: 8px;
+    background: var(--evento-control);
+    outline: none;
+}
+
+.evento-control:hover {
+    background: var(--evento-control-hover);
+}
+
+.evento-control:focus-visible {
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35);
+}
+
+/* ── Interruptor "Todo el día" ── */
+
+.evento-interruptor {
+    position: relative;
+    width: 46px;
+    height: 28px;
+    padding: 0;
+    border: none;
+    border-radius: 14px;
+    background: var(--evento-control-hover);
+}
+
+.evento-interruptor-bolita {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #ffffff;
+}
+
+.evento-interruptor.evento-activo {
+    background: var(--evento-acento);
+}
+
+.evento-interruptor.evento-activo .evento-interruptor-bolita {
+    left: 21px;
+}
+
+.evento-interruptor:focus-visible {
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35);
+}
+
+.evento-mensaje {
+    min-height: 18px;
+    margin: 8px 4px 0;
+    color: var(--evento-acento);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+/* ── Próximos eventos ── */
+
+.evento-seccion {
+    margin: 14px 4px 0;
+    color: var(--evento-texto-suave);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.evento-lista {
+    margin-top: 8px;
+}
+
+.evento-elemento {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    border-top: 1px solid var(--evento-linea);
+}
+
+.evento-elemento:first-child {
+    border-top: none;
+}
+
+.evento-elemento-barra {
+    align-self: stretch;
+    width: 3px;
+    flex-shrink: 0;
+    border-radius: 2px;
+    background: var(--evento-acento);
+}
+
+.evento-elemento-textos {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.evento-elemento-titulo {
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.evento-elemento-cuando,
+.evento-vacio,
+.evento-nota {
+    color: var(--evento-texto-suave);
+    font-size: 12px;
+}
+
+.evento-vacio {
+    margin: 0;
+    padding: 14px;
+}
+
+.evento-nota {
+    margin: 12px 4px 0;
+}
+
+.evento-borrar {
+    flex-shrink: 0;
+    padding: 5px 12px;
+    border: none;
+    border-radius: 999px;
+    background: rgba(255, 69, 58, 0.14);
+    color: var(--evento-acento);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.evento-borrar:hover {
+    background: rgba(255, 69, 58, 0.24);
+}
+
+/* ── Botones fijos abajo ── */
+
+.evento-botones {
+    display: flex;
+    gap: 10px;
+    padding: 12px 22px 18px;
+    border-top: 1px solid var(--evento-linea);
+    background: var(--evento-fondo);
+}
+
+.evento-boton {
+    flex: 1;
+    height: 42px;
+    border: none;
+    border-radius: 999px;
+    background: var(--evento-control);
+    font-weight: 600;
+}
+
+.evento-boton:hover {
+    background: var(--evento-control-hover);
+}
+
+.evento-boton.evento-guardar {
+    background: var(--evento-acento);
+}
+
+.evento-boton.evento-guardar:hover {
+    background: var(--evento-acento-hover);
+}
+
+.evento-boton:focus-visible {
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.45);
+}

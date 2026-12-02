@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "La isla y las ventanas de Ajustes, Nuevo evento y Responder pueden escuchar y enviar eventos de la app.",
+  "windows": ["isla", "ajustes", "evento", "respuesta"],
+  "permissions": ["core:default"]
+}

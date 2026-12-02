@@ -1,10 +1,23 @@
-# Esquema compilado: se genera con `glib-compile-schemas schemas/`
-schemas/gschemas.compiled
+# Copias de lo compartido dentro de cada plataforma: las rehace `npm run sincronizar`
+# (ver herramientas/sincronizar.mjs). El original está en nucleo/, recursos/iconos/ y plataformas/navegador/.
+plataformas/gnome/nucleo/
+plataformas/gnome/recursos/iconos/
+plataformas/gnome/navegador/
+plataformas/windows/interfaz/nucleo/
+plataformas/windows/interfaz/iconos/
+
+# GNOME: esquema compilado (se genera con `glib-compile-schemas schemas/`)
+plataformas/gnome/schemas/gschemas.compiled
+
+# Windows: compilación de Rust y archivos que genera Tauri
+plataformas/windows/nativo/target/
+plataformas/windows/nativo/gen/
+plataformas/windows/pruebas/capturas/salida/
 
 # Dependencias de desarrollo (ESLint): se instalan con `npm install`
 node_modules/
 
-# Paquetes generados con `npm run empaquetar`
+# Paquetes generados (`npm run empaquetar:gnome`, compilación de Windows)
 dist/
 *.shell-extension.zip
 
