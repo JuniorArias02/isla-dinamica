@@ -27,6 +27,9 @@ export const COLORES_ARO = Object.freeze({
     AMARILLO: [1.0, 0.84, 0.04, 1],
     ROJO: [1.0, 0.27, 0.23, 1],
     NARANJA: [1.0, 0.62, 0.04, 1],
+    AZUL: [0.04, 0.52, 1.0, 1],
+    /** Una pieza de los AirPods sin conexión. */
+    GRIS: [0.56, 0.56, 0.58, 1],
 });
 
 /**
@@ -140,6 +143,12 @@ class AnilloProgreso extends St.Widget {
      * @param {string} [opciones.texto] - Texto central.
      * @param {number} [opciones.duracion=0] - Animación del arco (0 = instantáneo).
      */
+    /** @param {number[]} color - RGBA del arco (ej. COLORES_ARO.ROJO en el modo enfoque). */
+    establecerColor(color) {
+        this._aro.establecerColor(color);
+        this._aro.queue_repaint();
+    }
+
     establecer(fraccion, {texto, duracion = 0} = {}) {
         if (texto !== undefined)
             this._texto.text = texto;

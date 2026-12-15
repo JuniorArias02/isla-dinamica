@@ -17,6 +17,7 @@ import {
     ESCALA_PULSACION,
     DURACION_LATIDO_MS,
     OPACIDAD_LATIDO,
+    DURACION_GIRO_MS,
 } from '../constantes.js';
 import {animar, animarConResorte} from './movimiento.js';
 
@@ -147,6 +148,31 @@ export function latir(actor) {
         repeatCount: -1,
         autoReverse: true,
     });
+}
+
+/**
+ * Gira sin fin sobre su centro (un aro de "cargando"). Solo mientras se ve: detenerGiro() al ocultarse.
+ * @param {Clutter.Actor} actor
+ */
+export function girar(actor) {
+    actor.remove_transition('rotation-angle-z');
+    actor.set_pivot_point(0.5, 0.5);
+    actor.rotation_angle_z = 0;
+    animar(actor, {
+        rotation_angle_z: 360,
+        duration: DURACION_GIRO_MS,
+        mode: Clutter.AnimationMode.LINEAR,
+        repeatCount: -1,
+    });
+}
+
+/**
+ * Deja de girar y vuelve a su posición.
+ * @param {Clutter.Actor} actor
+ */
+export function detenerGiro(actor) {
+    actor.remove_transition('rotation-angle-z');
+    actor.rotation_angle_z = 0;
 }
 
 /**

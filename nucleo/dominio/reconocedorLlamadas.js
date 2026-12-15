@@ -32,6 +32,11 @@ const PATRON_VIDEO = /video/i;
 /** Texto de los botones que contestan o rechazan. */
 const PATRON_CONTESTAR = /^(?:contestar|responder|aceptar|atender|unirse|unirme|answer|accept|join|pick up|atender chamada)/i;
 const PATRON_RECHAZAR = /^(?:rechazar|colgar|declinar|ignorar|decline|reject|ignore|hang up|recusar)/i;
+/** El botón que solo calla el timbre (el de KDE Connect para una llamada del celular). */
+const PATRON_SILENCIAR = /^(?:silenciar|mute|silence|silenciar chamada)/i;
+
+/** Avisos que manda KDE Connect (las llamadas del celular llegan así). */
+const PATRON_KDE_CONNECT = /kde ?connect/i;
 
 /**
  * Navegadores: si usan el micrófono, hay que mirar sus ventanas para saber si es una llamada.
@@ -84,8 +89,8 @@ export const VENTANA_LLAMADA_ENTRANTE_MS = 90000;
  * @param {string} [notificacion.titulo]
  * @param {string} [notificacion.texto]
  * @param {string[]} [notificacion.botones] - Texto de sus botones.
- * @returns {{esVideo: boolean, contestar: number, rechazar: number}|null}
- *   null si no es una llamada. `contestar` / `rechazar`: posición del botón, o -1.
+ * @returns {{esVideo: boolean, contestar: number, rechazar: number, silenciar: number}|null}
+ *   null si no es una llamada. `contestar` / `rechazar` / `silenciar`: posición del botón, o -1.
  */
 export function reconocerLlamadaEntrante({titulo = '', texto = '', botones = []}) {
     const contenido = `${titulo}\n${texto}`;
@@ -98,7 +103,18 @@ export function reconocerLlamadaEntrante({titulo = '', texto = '', botones = []}
     // Un botón de "Contestar" solo cuenta junto a la palabra llamada o a un "Rechazar".
     if (!hablaDeLlamada && !(contestar >= 0 && rechazar >= 0))
         return null;
-    return {esVideo: PATRON_VIDEO.test(contenido), contestar, rechazar};
+    const silenciar = botones.findIndex(boton => PATRON_SILENCIAR.test(boton.trim()));
+    return {esVideo: PATRON_VIDEO.test(contenido), contestar, rechazar, silenciar};
+}
+
+/**
+ * ¿El aviso lo mandó KDE Connect? (Entonces una llamada suena en el celular: se silencia, no se
+ * contesta desde el PC.)
+ * @param {{nombreApp?: string, idApp?: string}} fuente
+ * @returns {boolean}
+ */
+export function esDeKdeConnect({nombreApp = '', idApp = ''}) {
+    return PATRON_KDE_CONNECT.test(`${nombreApp} ${idApp}`);
 }
 
 /**

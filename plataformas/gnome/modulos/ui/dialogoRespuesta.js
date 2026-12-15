@@ -16,6 +16,7 @@
  *
  * Como "Nuevo evento", es un diálogo del propio GNOME Shell (el teclado funciona sin abrir
  * otra app) con el aspecto de la isla: comparte el panel y los botones de .isla-evento-*.
+ * Sin oscurecer la pantalla (`shellReactive`): solo es una ventanita encima.
  *
  * No sabe enviar: entrega el texto a `alEnviar`, que devuelve una promesa. Si falla, muestra
  * el mensaje y el texto sigue ahí. Enter envía; Esc cierra.
@@ -50,7 +51,7 @@ class DialogoRespuesta extends ModalDialog.ModalDialog {
      * @param {Function} opciones.alEnviar - (texto) → Promise.
      */
     _init({titulo, nombreApp, imagen, iconoApp, mensajes, alEnviar}) {
-        super._init({styleClass: 'isla-dialogo-evento isla-dialogo-respuesta', destroyOnClose: true});
+        super._init({styleClass: 'isla-dialogo-evento isla-dialogo-respuesta', destroyOnClose: true, shellReactive: true});
         this._alEnviar = alEnviar;
         this._enviando = false;
         this.buttonLayout.visible = false;
@@ -89,15 +90,14 @@ class DialogoRespuesta extends ModalDialog.ModalDialog {
     }
 
     /**
-     * Liquid Glass: muestra (o quita) el vidrio de verdad. Lo llama GestorEstilos.
-     * @param {boolean} activo
+     * Lo que el estilo elegido pide (lo llama GestorEstilos): aquí solo el vidrio de verdad.
+     * @param {import('./estilos/estilos.js').DefinicionEstilo} definicion
      */
-    establecerVidrio(activo) {
-        this._vidrio.visible = activo;
+    establecerEstilo({vidrio}) {
+        this._vidrio.visible = Boolean(vidrio);
+        if (vidrio)
+            this._vidrio.establecerTipo(vidrio);
     }
-
-    /** La luz que sigue al puntero no se usa aquí (lo pide GestorEstilos a toda raíz). */
-    establecerLuz() {}
 
     // ───────────────────────── Métodos privados ─────────────────────────
 

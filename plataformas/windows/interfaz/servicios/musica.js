@@ -86,6 +86,14 @@ export class MonitorMultimedia {
         invocar('musica_mostrar');
     }
 
+    /**
+     * Muestra otro reproductor en la isla (con varios abiertos).
+     * @param {string} id - De la lista `fuentes` de la pista.
+     */
+    elegirFuente(id) {
+        invocar('musica_elegir_fuente', {id});
+    }
+
     // ───────────────────────── Privados ─────────────────────────
 
     /** Siguiente/anterior: el esqueleto sale ya, sin esperar a que Windows avise. */
@@ -100,7 +108,8 @@ export class MonitorMultimedia {
     /**
      * @param {object|null} datos - Lo que manda Rust: {aplicacion, titulo, artista, album,
      *   portada, duracionMs, posicionMs, reproduciendo, puedeSiguiente, puedeAnterior,
-     *   puedeAlternar, puedeBuscar}. null = no hay nada sonando ni en pausa.
+     *   puedeAlternar, puedeBuscar, fuentes}. null = no hay nada sonando ni en pausa.
+     *   fuentes = [{id, nombre, reproduciendo, elegida}] si hay más de un reproductor.
      */
     _alRecibir(datos) {
         const conDatos = Boolean(datos?.titulo);

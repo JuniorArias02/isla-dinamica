@@ -2,11 +2,12 @@
 // SPDX-FileCopyrightText: 2026 JuniorArias02
 
 /**
- * CapaTinte — tiñe el vidrio con el color de la canción (estilo Liquid Glass).
+ * CapaTinte — tiñe la isla con el color de la canción (estilos con "color de la portada").
  *
- * Se coloca entre el vidrio y el contenido, con la forma de la isla (la pone el CSS:
- * `isla-tinte-portada`, y `tarjeta` para la isla abierta). El color es un degradado
- * del de la carátula, más intenso arriba.
+ * Se coloca entre el vidrio (o el fondo) y el contenido, con la forma de la isla (la pone
+ * el CSS de cada estilo: `isla-tinte-lamina`, y `tarjeta` para la isla abierta). El color es
+ * un degradado del de la carátula, más intenso arriba; cuánto, lo dice el estilo
+ * (establecerOpacidades).
  *
  * Cambio de color (una canción nueva), como luz que entra en el cristal:
  *
@@ -64,6 +65,7 @@ class CapaTinte extends St.Widget {
         /** Lámina que muestra el color actual (la otra recibe el siguiente). */
         this._actual = 0;
         this._color = null;
+        this._opacidades = {arriba: OPACIDAD_TINTE_ARRIBA, abajo: OPACIDAD_TINTE_ABAJO};
         this.connect('destroy', () => this._laminas.forEach(lamina => lamina.remove_all_transitions()));
     }
 
@@ -79,6 +81,18 @@ class CapaTinte extends St.Widget {
 
     vfunc_get_preferred_height(_ancho) {
         return [0, 0];
+    }
+
+    /**
+     * Cuánto se tiñe arriba y abajo (lo decide el estilo). El color actual se repinta al momento.
+     * @param {{arriba: number, abajo: number}} opacidades
+     */
+    establecerOpacidades(opacidades) {
+        if (opacidades.arriba === this._opacidades.arriba && opacidades.abajo === this._opacidades.abajo)
+            return;
+        this._opacidades = opacidades;
+        if (this._color)
+            this._pintar(this._laminas[this._actual], this._color);
     }
 
     /**
@@ -101,9 +115,7 @@ class CapaTinte extends St.Widget {
         const entrante = this._laminas[this._actual];
         entrante.remove_all_transitions();
         entrante.opacity = 0;
-        entrante.style = `background-gradient-direction: vertical;
-            background-gradient-start: ${cssRgba(tinte, Math.min(1, OPACIDAD_TINTE_ARRIBA * INTENSIDAD_DESTELLO_TINTE))};
-            background-gradient-end: ${cssRgba(tinte, Math.min(1, OPACIDAD_TINTE_ABAJO * INTENSIDAD_DESTELLO_TINTE))};`;
+        this._pintar(entrante, tinte);
         this.set_child_above_sibling(entrante, null);
 
         animar(saliente, {opacity: 0, duration: DURACION_CAMBIO_COLOR_MS, mode: Clutter.AnimationMode.EASE_IN_OUT_QUAD});
@@ -119,5 +131,17 @@ class CapaTinte extends St.Widget {
                 mode: Clutter.AnimationMode.EASE_IN_OUT_SINE,
             }),
         });
+    }
+
+    /**
+     * Pinta una lámina con la intensidad del destello (asentada, su opacidad la baja).
+     * @param {St.Widget} lamina
+     * @param {{r: number, g: number, b: number}} tinte
+     */
+    _pintar(lamina, tinte) {
+        const {arriba, abajo} = this._opacidades;
+        lamina.style = `background-gradient-direction: vertical;
+            background-gradient-start: ${cssRgba(tinte, Math.min(1, arriba * INTENSIDAD_DESTELLO_TINTE))};
+            background-gradient-end: ${cssRgba(tinte, Math.min(1, abajo * INTENSIDAD_DESTELLO_TINTE))};`;
     }
 });

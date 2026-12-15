@@ -64,6 +64,10 @@ export class GestorInteraccion {
 
         // Tras cerrar con el puntero encima, no se reabre hasta que el puntero salga.
         this._requiereSalir = false;
+        // El puntero está sobre la ventana invisible de la bandeja (encima de una fila).
+        this._prestado = false;
+        // Se está escribiendo una nota: la isla no se cierra sola.
+        this._escribiendo = false;
 
         this._conectarSenales();
     }
@@ -88,6 +92,25 @@ export class GestorInteraccion {
         this._evaluarPuntero();
     }
 
+    /**
+     * El puntero pasa a la ventana invisible de la bandeja, que está sobre una fila: para la
+     * isla sigue encima (no se cierra sola).
+     * @param {boolean} prestado
+     */
+    establecerPunteroPrestado(prestado) {
+        this._prestado = prestado;
+        this._evaluarPuntero();
+    }
+
+    /**
+     * Se escribe una nota en la isla: no se cierra sola aunque el puntero se vaya.
+     * @param {boolean} escribiendo
+     */
+    establecerEscribiendo(escribiendo) {
+        this._escribiendo = escribiendo;
+        this._evaluarPuntero();
+    }
+
     destruir() {
         this._cancelar('_idApertura');
         this._cancelar('_idCierre');
@@ -106,6 +129,7 @@ export class GestorInteraccion {
         this._tarjeta.remove_action(this._gestoArrastre);
         this._boton.remove_action(this._gestoArrastreCapsula);
         this._intenciones = null;
+        this._ultimaVentanaConFoco = null;
     }
 
     // ───────────────────────── Señales ─────────────────────────
@@ -114,6 +138,7 @@ export class GestorInteraccion {
         const evaluar = protegido('interacción: puntero', () => this._evaluarPuntero());
         const pulsar = protegido('interacción: clic', () => this._alPulsar());
         const cerrar = protegido('interacción: cerrar por foco', () => this._cerrarSiAbierta());
+        const cambiarFoco = protegido('interacción: foco en otra ventana', () => this._alCambiarFoco());
 
         // Clic izquierdo: abrir la isla. Clic derecho: menú (ajustes, No molestar).
         this._gestoBoton = new Clutter.ClickGesture({required_button: Clutter.BUTTON_PRIMARY});
@@ -187,7 +212,8 @@ export class GestorInteraccion {
             this);
 
         // Hacer clic en otra ventana o abrir la vista general cierra la isla.
-        global.display.connectObject('notify::focus-window', cerrar, this);
+        this._ultimaVentanaConFoco = global.display.focus_window;
+        global.display.connectObject('notify::focus-window', cambiarFoco, this);
         Main.overview.connectObject('showing', cerrar, this);
     }
 
@@ -301,6 +327,19 @@ export class GestorInteraccion {
         return Clutter.EVENT_STOP;
     }
 
+    /** Otra ventana tomó el foco: la isla se cierra. */
+    _alCambiarFoco() {
+        const ventana = global.display.focus_window;
+        const anterior = this._ultimaVentanaConFoco;
+        if (ventana)
+            this._ultimaVentanaConFoco = ventana;
+        // Al escribir en la isla, el foco pasa al Shell y al terminar vuelve a la misma ventana:
+        // no cuenta como irse a otra.
+        if (this._escribiendo || (ventana && ventana === anterior))
+            return;
+        this._cerrarSiAbierta();
+    }
+
     _cerrarSiAbierta() {
         if (this._estado === ESTADOS.EXPANDIDO)
             this._intenciones?.cerrar();
@@ -309,7 +348,7 @@ export class GestorInteraccion {
     // ───────────────────────── Puntero ─────────────────────────
 
     _punteroEncima() {
-        return this._boton.hover || (this._tarjeta.visible && this._tarjeta.hover);
+        return this._prestado || this._escribiendo || this._boton.hover || (this._tarjeta.visible && this._tarjeta.hover);
     }
 
     _evaluarPuntero() {

@@ -20,7 +20,7 @@ ejecutar('Ajustes comunes', async () => {
     await prueba('claves en minúsculas con guiones (como GSettings) y estilos conocidos', () => {
         for (const clave of Object.values(AJUSTES_COMUNES))
             verdadero(/^[a-z]+(-[a-z]+)*$/.test(clave), clave);
-        igual(Object.values(ESTILOS_ISLA), ['cristal', 'clasico']);
+        igual(Object.values(ESTILOS_ISLA), ['cristal', 'clasico', 'solido', 'agua']);
     });
 
     await prueba('una ciudad sin coordenadas no vale', () => {

@@ -48,14 +48,102 @@
       <summary>Ocultar el reloj de Ubuntu</summary>
       <description>La isla muestra la hora; el texto del reloj del panel se oculta.</description>
     </key>
+    <key name="ocultar-panel-derecho" type="b">
+      <default>false</default>
+      <summary>Ocultar el panel derecho de Ubuntu</summary>
+      <description>El menú del sistema (Wi-Fi, sonido, batería, apagar) y el de teclado salen del panel: están en la página Controles de la isla.</description>
+    </key>
+    <key name="forma-isla" type="s">
+      <choices>
+        <choice value="capsula"/>
+        <choice value="redondeada"/>
+        <choice value="cuadrada"/>
+      </choices>
+      <default>'capsula'</default>
+      <summary>Forma</summary>
+      <description>Redondeo de la isla con los estilos Negro clásico y Sólido: "capsula" del todo redonda, "redondeada" esquinas suaves, "cuadrada" esquinas casi rectas.</description>
+    </key>
+    <key name="ocultar-en-pantalla-completa" type="b">
+      <default>true</default>
+      <summary>No tapar la pantalla completa</summary>
+      <description>Con una película o un juego en pantalla completa, los avisos de la isla no aparecen encima (las llamadas sí).</description>
+    </key>
+    <key name="atajo-abrir" type="as">
+      <default>['&lt;Super&gt;&lt;Alt&gt;i']</default>
+      <summary>Atajo para abrir la isla</summary>
+      <description>Abre y cierra la isla desde el teclado. Abierta así, las flechas izquierda y derecha cambian de página y Esc la cierra.</description>
+    </key>
+    <key name="atajo-bandeja" type="as">
+      <default>['&lt;Super&gt;&lt;Alt&gt;b']</default>
+      <summary>Atajo para guardar lo copiado en la bandeja</summary>
+      <description>Guarda en la bandeja lo que tengas copiado: archivos, una imagen o un texto.</description>
+    </key>
+    <key name="pagina-sistema" type="b">
+      <default>true</default>
+      <summary>Página Sistema</summary>
+      <description>Uso del procesador, la memoria, el disco y la red en la isla abierta. Solo se mide mientras se mira.</description>
+    </key>
+    <key name="brillo-monitores" type="b">
+      <default>true</default>
+      <summary>Brillo de los monitores externos</summary>
+      <description>Una barra de brillo por cada monitor externo con DDC/CI en la página Controles. Usa el programa ddcutil y solo lee al abrir esa página.</description>
+    </key>
+    <key name="letras-canciones" type="b">
+      <default>false</default>
+      <summary>Letras de las canciones</summary>
+      <description>Muestra la línea que suena, con letras de LRCLIB. Al mirar la música se envía a LRCLIB el título, el artista, el álbum y la duración de la canción.</description>
+    </key>
+    <key name="estilo-barra-musica" type="s">
+      <choices>
+        <choice value="fina"/>
+        <choice value="gruesa"/>
+        <choice value="perilla"/>
+      </choices>
+      <default>'fina'</default>
+      <summary>Barra de la canción</summary>
+      <description>"fina" una línea, "gruesa" una barra ancha y redonda, "perilla" una línea con un punto que marca dónde va.</description>
+    </key>
     <key name="estilo-isla" type="s">
       <choices>
         <choice value="cristal"/>
         <choice value="clasico"/>
+        <choice value="solido"/>
+        <choice value="agua"/>
       </choices>
       <default>'cristal'</default>
       <summary>Estilo de la isla</summary>
-      <description>"cristal": Liquid Glass (vidrio translúcido con brillo y borde de luz). "clasico": negro sólido, como la Dynamic Island original.</description>
+      <description>"cristal": Liquid Glass (vidrio translúcido con brillo y borde de luz). "clasico": negro sólido, como la Dynamic Island original. "solido": material oscuro con profundidad, tarjetas internas y temas de color. "agua": vidrio transparente como el del iPhone, con el canto que refracta y reflejos de luz.</description>
+    </key>
+    <key name="tema-isla" type="s">
+      <choices>
+        <choice value="obsidiana"/>
+        <choice value="grafito"/>
+        <choice value="pizarra"/>
+        <choice value="nord"/>
+        <choice value="bosque"/>
+        <choice value="espresso"/>
+        <choice value="ciruela"/>
+      </choices>
+      <default>'obsidiana'</default>
+      <summary>Tema de color</summary>
+      <description>Color de base del estilo Sólido.</description>
+    </key>
+    <key name="movimiento-isla" type="s">
+      <choices>
+        <choice value="suave"/>
+        <choice value="equilibrado"/>
+        <choice value="rebote"/>
+        <choice value="rapido"/>
+      </choices>
+      <default>'equilibrado'</default>
+      <summary>Movimiento</summary>
+      <description>Cómo rebotan las animaciones: "suave" sin rebote, "equilibrado" como la Dynamic Island, "rebote" más elástico, "rapido" firme y veloz.</description>
+    </key>
+    <key name="velocidad-movimiento" type="i">
+      <range min="50" max="200"/>
+      <default>100</default>
+      <summary>Velocidad de las animaciones (%)</summary>
+      <description>100 = normal. Más alto, más rápido.</description>
     </key>
     <key name="arrastre-capsula" type="s">
       <choices>
@@ -85,6 +173,81 @@
       <default>true</default>
       <summary>Avisar al copiar algo</summary>
     </key>
+    <key name="descargas" type="b">
+      <default>true</default>
+      <summary>Descargas</summary>
+      <description>El avance de las descargas del navegador en el círculo de la isla y, al terminar, el archivo a la bandeja.</description>
+    </key>
+    <key name="avisar-terminal" type="b">
+      <default>true</default>
+      <summary>Avisar cuando la terminal termina un comando</summary>
+      <description>Cuando la terminal (Ptyxis, Consola) termina un comando con su ventana fuera de la vista, la isla dice "Terminó".</description>
+    </key>
+    <key name="avisar-usb" type="b">
+      <default>true</default>
+      <summary>Avisar al conectar una memoria USB</summary>
+      <description>Su nombre y su tamaño, con un botón para expulsarla.</description>
+    </key>
+    <key name="avisar-red" type="b">
+      <default>true</default>
+      <summary>Avisar si se cae internet</summary>
+      <description>"Sin internet" cuando se cae la conexión, "Conectado" cuando vuelve, y la VPN al conectarse o desconectarse.</description>
+    </key>
+    <key name="avisar-impresion" type="b">
+      <default>true</default>
+      <summary>Avisar al imprimir</summary>
+      <description>"Imprimiendo…" con las páginas hechas, y "Listo" al terminar.</description>
+    </key>
+    <key name="avisar-mayusculas" type="b">
+      <default>true</default>
+      <summary>Avisar de Bloq Mayús</summary>
+      <description>"Mayúsculas activadas" o "desactivadas", en pequeño.</description>
+    </key>
+    <key name="avisar-pantallas" type="b">
+      <default>true</default>
+      <summary>Avisar al conectar una pantalla</summary>
+      <description>Un monitor o un proyector, con botones para extender o duplicar la pantalla.</description>
+    </key>
+    <key name="avisar-lluvia" type="b">
+      <default>true</default>
+      <summary>Avisar si va a llover</summary>
+      <description>Con el clima encendido: "Va a llover" cuando empieza a llover en la próxima hora.</description>
+    </key>
+    <key name="descanso-vista" type="b">
+      <default>false</default>
+      <summary>Descanso de la vista</summary>
+      <description>Cada 20 minutos frente a la pantalla, un aviso para mirar algo lejos 20 segundos.</description>
+    </key>
+    <key name="pagina-apps" type="b">
+      <default>true</default>
+      <summary>Página Apps</summary>
+      <description>Las apps que más usas, para abrirlas desde la isla.</description>
+    </key>
+    <key name="widget-musica" type="b">
+      <default>false</default>
+      <summary>Widget de música</summary>
+      <description>La música en un widget que se arrastra a cualquier parte de la pantalla. Tocarlo lo abre; solo se ve con música.</description>
+    </key>
+    <key name="celular" type="b">
+      <default>true</default>
+      <summary>Celular (KDE Connect)</summary>
+      <description>La batería y la cobertura del celular vinculado con KDE Connect, en su propio círculo junto a la isla. Sin KDE Connect no sale nada.</description>
+    </key>
+    <key name="notas-rapidas" type="b">
+      <default>true</default>
+      <summary>Notas rápidas</summary>
+      <description>Una página en la isla para apuntar algo rápido. Las notas se guardan en el equipo.</description>
+    </key>
+    <key name="bandeja-archivos" type="b">
+      <default>true</default>
+      <summary>Bandeja de archivos</summary>
+      <description>Arrastra archivos a la isla para tenerlos a mano una hora. Solo guarda dónde están.</description>
+    </key>
+    <key name="historial-portapapeles" type="b">
+      <default>false</default>
+      <summary>Historial del portapapeles</summary>
+      <description>Guarda en la isla las últimas 10 copias (las imágenes, 30 minutos). Solo en memoria; nada de un gestor de contraseñas.</description>
+    </key>
     <key name="avisar-modos" type="b">
       <default>true</default>
       <summary>Avisar de "No molestar" y modo avión</summary>
@@ -109,6 +272,15 @@
       <default>true</default>
       <summary>Puntitos de privacidad</summary>
       <description>Micrófono, cámara y pantalla en uso.</description>
+    </key>
+    <key name="modo-respuesta" type="s">
+      <choices>
+        <choice value="ventana"/>
+        <choice value="isla"/>
+      </choices>
+      <default>'ventana'</default>
+      <summary>Responder en</summary>
+      <description>"ventana" una ventanita en el centro; "isla" un campo dentro de la isla, sin tapar la pantalla.</description>
     </key>
 
     <!-- ───── Clima ───── -->
@@ -138,6 +310,21 @@
     </key>
 
     <!-- ───── Estado (no aparece en la ventana de ajustes) ───── -->
+    <key name="notas" type="as">
+      <default>[]</default>
+      <summary>Notas rápidas</summary>
+      <description>Las notas de la página Notas, la más nueva primero.</description>
+    </key>
+    <key name="widget-musica-posicion" type="ai">
+      <default>[]</default>
+      <summary>Sitio del widget de música</summary>
+      <description>[x, y] de su esquina de arriba a la izquierda (vacío: abajo a la derecha).</description>
+    </key>
+    <key name="cuentas-regresivas" type="as">
+      <default>[]</default>
+      <summary>Cuentas regresivas</summary>
+      <description>"AAAA-MM-DD|Título" de los eventos marcados con cuenta regresiva en la página Calendario.</description>
+    </key>
     <key name="ultima-duracion-temporizador-s" type="i">
       <range min="1" max="86399"/>
       <default>300</default>

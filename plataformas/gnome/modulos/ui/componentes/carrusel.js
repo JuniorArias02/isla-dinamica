@@ -7,10 +7,19 @@
  * Formas de cambiar de página:
  *   - Arrastrar con el ratón o el dedo (Clutter.PanGesture), con resistencia en los bordes.
  *   - Deslizar con dos dedos A LOS LADOS en el touchpad (scroll suave horizontal).
- *   - Rueda horizontal del ratón (izquierda/derecha).
- *
- * El movimiento VERTICAL no se consume: llega a la tarjeta, que lo usa para cerrarse.
+ *   - La rueda del ratón: arriba/abajo (página anterior/siguiente) y a los lados.
  *   - Pulsar los puntos indicadores.
+ *
+ * Los dos dedos ARRIBA/ABAJO en el touchpad no se consumen: llegan a la tarjeta, que los usa
+ * para cerrarse.
+ *
+ * Los puntos van debajo de las páginas, o en columna a la derecha si el estilo lo pide
+ * (establecerPuntosVerticales): ahí ocupan el margen de la isla, sin quitar sitio a la página.
+ *
+ *   ┌──────────────────┐        ┌──────────────────┐ ·
+ *   │     página       │        │     página       │ ▮
+ *   └──────────────────┘        └──────────────────┘ ·
+ *          · ▬ ·
  */
 
 import Clutter from 'gi://Clutter';
@@ -24,6 +33,7 @@ import {
     RESORTES,
     UMBRAL_ARRASTRE_PAGINA,
     UMBRAL_DESLIZAR_TOUCHPAD,
+    UMBRAL_RUEDA_PAGINA,
     VELOCIDAD_LANZAR,
 } from '../../constantes.js';
 import {protegido} from '../../registro.js';
@@ -33,34 +43,46 @@ import {animar, animarConResorte} from '../movimiento.js';
 const RESISTENCIA_BORDE = 0.3;
 
 
+/** Tamaño de un punto (ancho, o alto en columna) y del punto de la página visible. */
 const ANCHO_PUNTO_PX = 6;
 const ANCHO_PUNTO_ACTIVO_PX = 18;
+/** Cuánto se estrechan las páginas cuando los puntos van en columna, para no pegarse a ellos. */
+const COLUMNA_PUNTOS_PX = 14;
 
 export const Carrusel = GObject.registerClass(
 class Carrusel extends St.BoxLayout {
     /**
      * @param {object} opciones
      * @param {number} opciones.anchoPagina - Ancho de cada página en píxeles.
+     * @param {number} [opciones.margenLateral=0] - Margen a la derecha de las páginas, donde
+     *   van los puntos en columna.
      * @param {Function} [opciones.alCambiarPagina] - Recibe el id de la página visible.
      */
-    _init({anchoPagina, alCambiarPagina}) {
+    _init({anchoPagina, margenLateral = 0, alCambiarPagina}) {
         super._init({
             style_class: 'isla-carrusel',
             orientation: Clutter.Orientation.VERTICAL,
         });
 
+        this._anchoBase = anchoPagina;
         this._anchoPagina = anchoPagina;
         this._alCambiarPagina = alCambiarPagina;
+        this._margenLateral = margenLateral;
         this._paginas = [];
         this._indice = 0;
         this._acumuladoScroll = 0;
+        this._acumuladoRueda = 0;
         this._idBloqueo = 0;
+        this._puntosVerticales = false;
 
         // Ventana visible (recorta) y tira con todas las páginas en fila.
         this._ventana = new St.Widget({
             style_class: 'isla-carrusel-ventana',
             layout_manager: new Clutter.BinLayout(),
             width: anchoPagina,
+            // Pegada a la izquierda (en un BinLayout la alineación solo cuenta con x_expand).
+            x_align: Clutter.ActorAlign.START,
+            x_expand: true,
             clip_to_allocation: true,
             reactive: true,
         });
@@ -69,7 +91,11 @@ class Carrusel extends St.BoxLayout {
             y_align: Clutter.ActorAlign.START,
         });
         this._ventana.add_child(this._tira);
-        this.add_child(this._ventana);
+        // La zona de las páginas: también lleva los puntos cuando van en columna, encima.
+        // Siempre del ancho completo: si las páginas se estrechan, la isla no cambia de tamaño.
+        this._zona = new St.Widget({layout_manager: new Clutter.BinLayout(), width: anchoPagina});
+        this._zona.add_child(this._ventana);
+        this.add_child(this._zona);
 
         this._puntos = new St.BoxLayout({
             style_class: 'isla-puntos',
@@ -96,6 +122,51 @@ class Carrusel extends St.BoxLayout {
         for (const pagina of this._paginas)
             this._tira.remove_child(pagina.actor);
         this._paginas = [];
+    }
+
+    /**
+     * Los puntos debajo de las páginas (false) o en columna a la derecha (true).
+     * @param {boolean} verticales
+     */
+    establecerPuntosVerticales(verticales) {
+        if (verticales === this._puntosVerticales)
+            return;
+        this._puntosVerticales = verticales;
+        this._puntos.get_parent()?.remove_child(this._puntos);
+        this._puntos.orientation = verticales ? Clutter.Orientation.VERTICAL : Clutter.Orientation.HORIZONTAL;
+        if (verticales) {
+            this._puntos.add_style_class_name('isla-puntos-verticales');
+            // En un BinLayout la alineación a lo ancho solo cuenta con x_expand. (Sin y_expand:
+            // haría crecer la isla hacia abajo; centrar a lo alto funciona sin él.)
+            this._puntos.set({
+                x_expand: true, y_expand: false,
+                x_align: Clutter.ActorAlign.END, y_align: Clutter.ActorAlign.CENTER,
+            });
+            // Al centro del hueco entre la página (más estrecha) y el borde de la isla.
+            this._puntos.translation_x = (this._margenLateral - COLUMNA_PUNTOS_PX) / 2 + ANCHO_PUNTO_PX / 2;
+            this._zona.add_child(this._puntos);
+        } else {
+            this._puntos.remove_style_class_name('isla-puntos-verticales');
+            this._puntos.set({
+                x_expand: false,
+                x_align: Clutter.ActorAlign.CENTER, y_align: Clutter.ActorAlign.FILL,
+            });
+            this._puntos.translation_x = 0;
+            this.add_child(this._puntos);
+        }
+        this._fijarAnchoPagina(this._anchoBase - (verticales ? COLUMNA_PUNTOS_PX : 0));
+        this._reconstruirPuntos();
+        this._actualizarPuntos(false);
+    }
+
+    _fijarAnchoPagina(ancho) {
+        this._anchoPagina = ancho;
+        this._ventana.width = ancho;
+        for (const pagina of this._paginas)
+            pagina.actor.width = ancho;
+        this._tira.remove_transition('translation-x');
+        this._tira.translation_x = -this._indice * ancho;
+        this.ajustarAltura();
     }
 
     /** @returns {string|null} Id de la página visible. */
@@ -150,6 +221,14 @@ class Carrusel extends St.BoxLayout {
         const indice = this._paginas.findIndex(p => p.id === id);
         if (indice >= 0)
             this._irAIndice(indice, conAnimacion);
+    }
+
+    /**
+     * Página anterior (-1) o siguiente (1). En la primera o la última, se queda.
+     * @param {number} paso
+     */
+    pasar(paso) {
+        this._irAIndice(this._indice + paso, true);
     }
 
     // ───────────────────────── Navegación ─────────────────────────
@@ -207,44 +286,50 @@ class Carrusel extends St.BoxLayout {
     }
 
     /**
-     * Touchpad (scroll suave) y rueda del ratón.
-     * @returns {boolean} Si el evento se consumió.
-     */
-    /**
      * Procesa un desplazamiento (touchpad o rueda). Público para que la vista que
      * contiene el carrusel lo use en toda su superficie, no solo sobre las páginas.
-     * @returns {boolean} Clutter.EVENT_STOP si se usó; EVENT_PROPAGATE si es vertical (cierra la isla).
+     * @returns {boolean} Clutter.EVENT_STOP si se usó; EVENT_PROPAGATE si son los dos dedos
+     *   arriba/abajo del touchpad (cierran la isla).
      */
     alHacerScroll(evento) {
         const direccion = evento.get_scroll_direction();
+        const dispositivo = evento.get_source_device();
         let paso = 0;
 
         if (direccion === Clutter.ScrollDirection.SMOOTH) {
             const [dx, dy] = evento.get_scroll_delta();
-            // Lo vertical (o casi) es para cerrar la isla: se deja pasar a la tarjeta.
-            if (Math.abs(dx) <= Math.abs(dy))
-                return Clutter.EVENT_PROPAGATE;
-            if (this._paginas.length < 2)
-                return Clutter.EVENT_STOP;
-            this._acumuladoScroll += dx;
-            if (Math.abs(this._acumuladoScroll) >= UMBRAL_DESLIZAR_TOUCHPAD)
-                paso = this._acumuladoScroll > 0 ? 1 : -1;
-        } else if (direccion === Clutter.ScrollDirection.RIGHT) {
+            if (Math.abs(dx) <= Math.abs(dy)) {
+                // Lo vertical del touchpad es para cerrar la isla: se deja pasar a la tarjeta.
+                // (Sin saber de dónde viene, se trata como touchpad.)
+                if (!dispositivo || dispositivo.get_device_type() === Clutter.InputDeviceType.TOUCHPAD_DEVICE)
+                    return Clutter.EVENT_PROPAGATE;
+                // Rueda del ratón: abajo = página siguiente.
+                this._acumuladoRueda += dy;
+                if (Math.abs(this._acumuladoRueda) >= UMBRAL_RUEDA_PAGINA)
+                    paso = this._acumuladoRueda > 0 ? 1 : -1;
+            } else {
+                this._acumuladoScroll += dx;
+                if (Math.abs(this._acumuladoScroll) >= UMBRAL_DESLIZAR_TOUCHPAD)
+                    paso = this._acumuladoScroll > 0 ? 1 : -1;
+            }
+        } else if (direccion === Clutter.ScrollDirection.RIGHT || direccion === Clutter.ScrollDirection.DOWN) {
             paso = 1;
-        } else if (direccion === Clutter.ScrollDirection.LEFT) {
+        } else if (direccion === Clutter.ScrollDirection.LEFT || direccion === Clutter.ScrollDirection.UP) {
             paso = -1;
-        } else {
-            // Rueda arriba/abajo: también cierra la isla.
-            return Clutter.EVENT_PROPAGATE;
         }
+
+        if (this._paginas.length < 2)
+            return Clutter.EVENT_STOP;
 
         if (paso !== 0 && !this._idBloqueo) {
             this._acumuladoScroll = 0;
+            this._acumuladoRueda = 0;
             this._irAIndice(this._indice + paso, true);
             // Evita pasar varias páginas con un solo gesto largo.
             this._idBloqueo = GLib.timeout_add(GLib.PRIORITY_DEFAULT, BLOQUEO_DESLIZAR_MS, () => {
                 this._idBloqueo = 0;
                 this._acumuladoScroll = 0;
+                this._acumuladoRueda = 0;
                 return GLib.SOURCE_REMOVE;
             });
         }
@@ -256,11 +341,8 @@ class Carrusel extends St.BoxLayout {
     _reconstruirPuntos() {
         this._puntos.destroy_all_children();
         this._paginas.forEach((pagina, indice) => {
-            const punto = new St.Button({
-                style_class: 'isla-punto',
-                width: ANCHO_PUNTO_PX,
-                can_focus: false,
-            });
+            const punto = new St.Button({style_class: 'isla-punto', can_focus: false});
+            punto.set_size(ANCHO_PUNTO_PX, ANCHO_PUNTO_PX);
             punto.connect('clicked', () => this._irAIndice(indice, true));
             this._puntos.add_child(punto);
         });
@@ -275,12 +357,14 @@ class Carrusel extends St.BoxLayout {
             else
                 punto.remove_style_class_name('isla-punto-activo');
 
-            const ancho = activo ? ANCHO_PUNTO_ACTIVO_PX : ANCHO_PUNTO_PX;
-            punto.remove_transition('width');
+            // El punto de la página visible se alarga: a lo ancho, o a lo alto en columna.
+            const largo = activo ? ANCHO_PUNTO_ACTIVO_PX : ANCHO_PUNTO_PX;
+            const medida = this._puntosVerticales ? 'height' : 'width';
+            punto.remove_transition(medida);
             if (conAnimacion)
-                animar(punto, {width: ancho, duration: DURACION_PAGINA_MS, mode: Clutter.AnimationMode.EASE_OUT_CUBIC});
+                animar(punto, {[medida]: largo, duration: DURACION_PAGINA_MS, mode: Clutter.AnimationMode.EASE_OUT_CUBIC});
             else
-                punto.width = ancho;
+                punto[medida] = largo;
         });
     }
 });

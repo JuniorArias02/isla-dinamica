@@ -10,6 +10,8 @@
  *     canal (con reintentos, porque tardan unos segundos en estar listos).
  *   - Interpreta cada paquete y mantiene el estado por dispositivo:
  *       {izquierdo, derecho, estuche, modoRuido, oido}
+ *     La batería se junta con lo anterior (nucleo: combinarBaterias): la pieza que se apaga
+ *     se queda con su último nivel y `conectada: false`.
  *   - Permite cambiar el modo de ruido.
  *
  * Entrega los cambios con `alCambiar(ruta, estado)`; estado = null cuando se va.
@@ -19,20 +21,23 @@ import GLib from 'gi://GLib';
 
 import {TIEMPO_REINTENTO_AAP_MS, INTENTOS_AAP} from '../../constantes.js';
 import {registrarInfo, registrarAviso, registrarError, protegido} from '../../registro.js';
-import {UUID_AAP, PAQUETES_INICIO, interpretarPaquete, paqueteModoRuido} from './protocolo.js';
+import {UUID_AAP, PAQUETES_INICIO, aHex, interpretarPaquete, paqueteModoRuido} from './protocolo.js';
+import {cambiosDeConexion, combinarBaterias} from '../../../nucleo/dominio/airpods.js';
 import {PerfilAap, SesionAap} from './perfilBluez.js';
 
 /**
+ * Cada pieza: {nivel: 0–100|null, cargando: boolean, conectada: boolean} (null = nunca se supo).
  * @typedef {object} EstadoAirPods
- * @property {{nivel: number, cargando: boolean}|null} izquierdo
- * @property {{nivel: number, cargando: boolean}|null} derecho
- * @property {{nivel: number, cargando: boolean}|null} estuche
+ * @property {object|null} izquierdo
+ * @property {object|null} derecho
+ * @property {object|null} estuche
+ * @property {object|null} unico - Los de un solo cuerpo (AirPods Max).
  * @property {number|null} modoRuido - Uno de MODOS_RUIDO, o null si aún no se sabe.
  * @property {{primario: string, secundario: string}|null} oido - Valores de POSICIONES.
  */
 
 function estadoVacio() {
-    return {izquierdo: null, derecho: null, estuche: null, modoRuido: null, oido: null};
+    return {izquierdo: null, derecho: null, estuche: null, unico: null, modoRuido: null, oido: null};
 }
 
 export class MonitorAirPods {
@@ -217,18 +222,18 @@ export class MonitorAirPods {
 
         switch (paquete.tipo) {
         case 'bateria': {
-            const {izquierdo, derecho, estuche, unico} = paquete.componentes;
-            const cambios = {};
-            if (izquierdo)
-                cambios.izquierdo = izquierdo;
-            if (derecho)
-                cambios.derecho = derecho;
-            if (estuche)
-                cambios.estuche = estuche;
-            // Modelos de un solo cuerpo (ej. auriculares de diadema): se muestra como izquierdo.
-            if (unico && !izquierdo && !derecho)
-                cambios.izquierdo = unico;
-            this._actualizarEstado(ruta, cambios);
+            const {unico, ...aviso} = paquete.componentes;
+            // Modelos de un solo cuerpo (AirPods Max y otros de diadema): una sola batería.
+            if (unico && !aviso.izquierdo && !aviso.derecho)
+                aviso.unico = unico;
+            const anterior = this._estados.get(ruta) ?? estadoVacio();
+            const piezas = combinarBaterias(anterior, aviso);
+            // Solo cuando una pieza se conecta, se apaga o empieza a cargar (no cada porcentaje),
+            // con el paquete: así se ve qué manda cada modelo o clon.
+            const cambios = cambiosDeConexion(anterior, piezas);
+            if (cambios.length > 0)
+                registrarInfo(`AirPods: ${cambios.join(', ')} (${aHex(bytes)}).`, true);
+            this._actualizarEstado(ruta, piezas);
             break;
         }
         case 'modoRuido':

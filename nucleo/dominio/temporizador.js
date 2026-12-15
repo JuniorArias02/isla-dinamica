@@ -9,6 +9,10 @@
  * cápsula, como una actividad en vivo del iPhone. El reloj, los temporizadores y el sonido
  * de la alarma los da la plataforma (contratos Programador y SonarAlarma).
  *
+ * Modo enfoque (pomodoro): `iniciarEnfoque()` arranca una ronda de trabajo. Al acabar suena
+ * y empieza sola el descanso (largo cada ENFOQUE.RONDAS_HASTA_DESCANSO_LARGO rondas); al acabar
+ * el descanso suena y queda terminado, listo para otra ronda. `fase` y `ronda` van en el resumen.
+ *
  * Precisión: se guarda la HORA DE FIN (reloj monotónico) y lo que falta se
  * calcula a partir de ella, así no se acumulan desfases.
  *
@@ -17,7 +21,7 @@
  * para refrescar la cuenta atrás. Pausado o inactivo, no hay ningún temporizador.
  */
 
-import {ESTADOS_TEMPORIZADOR} from '../constantes.js';
+import {ENFOQUE, ESTADOS_TEMPORIZADOR, FASES_ENFOQUE} from '../constantes.js';
 import {registrarInfo, registrarAviso, registrarError} from '../registro.js';
 
 export class Temporizador {
@@ -36,20 +40,53 @@ export class Temporizador {
         this._finMs = 0;
         this._restantePausadoMs = 0;
         this._idTic = null;
-    }
-
-    /** @returns {{estado: string, totalMs: number, restanteMs: number}} */
-    get resumen() {
-        return {estado: this._estado, totalMs: this._totalMs, restanteMs: this._restanteMs()};
+        /** Fase del modo enfoque (FASES_ENFOQUE) o null. */
+        this._fase = null;
+        /** Rondas de enfoque terminadas en esta sesión de enfoque. */
+        this._rondas = 0;
+        this._duracionesEnfoque = ENFOQUE;
     }
 
     /**
-     * Arranca una cuenta atrás nueva (reemplaza la que hubiera).
+     * @returns {{estado: string, totalMs: number, restanteMs: number, fase: string|null, ronda: number}}
+     *   `ronda`: la ronda de enfoque en curso (o la última terminada, en el descanso), desde 1.
+     */
+    get resumen() {
+        return {
+            estado: this._estado,
+            totalMs: this._totalMs,
+            restanteMs: this._restanteMs(),
+            fase: this._fase,
+            ronda: this._fase === FASES_ENFOQUE.ENFOQUE ? this._rondas + 1 : this._rondas,
+        };
+    }
+
+    /**
+     * Arranca una cuenta atrás nueva (reemplaza la que hubiera y sale del modo enfoque).
      * @param {number} duracionMs
      */
     iniciar(duracionMs) {
         if (!(duracionMs > 0))
             return;
+        this._fase = null;
+        this._rondas = 0;
+        this._arrancar(duracionMs);
+    }
+
+    /**
+     * Empieza una ronda de enfoque (sigue contando las rondas si ya había una sesión).
+     * @param {object} [duraciones=ENFOQUE] - Para las pruebas: las mismas claves que ENFOQUE.
+     */
+    iniciarEnfoque(duraciones = ENFOQUE) {
+        if (this._fase === null)
+            this._rondas = 0;
+        this._duracionesEnfoque = duraciones;
+        this._fase = FASES_ENFOQUE.ENFOQUE;
+        registrarInfo(`Modo enfoque: ronda ${this._rondas + 1}.`);
+        this._arrancar(duraciones.ENFOQUE_MS);
+    }
+
+    _arrancar(duracionMs) {
         this._totalMs = duracionMs;
         this._finMs = this._programador.monotonicoMs() + duracionMs;
         this._estado = ESTADOS_TEMPORIZADOR.CORRIENDO;
@@ -101,6 +138,8 @@ export class Temporizador {
         this._estado = ESTADOS_TEMPORIZADOR.INACTIVO;
         this._totalMs = 0;
         this._restantePausadoMs = 0;
+        this._fase = null;
+        this._rondas = 0;
         this._emitir();
     }
 
@@ -156,13 +195,23 @@ export class Temporizador {
     }
 
     _terminar() {
-        this._estado = ESTADOS_TEMPORIZADOR.TERMINADO;
-        registrarInfo('Temporizador: ¡tiempo cumplido!');
         try {
             this._sonar();
         } catch (error) {
             registrarAviso(`Temporizador: no se pudo reproducir el sonido: ${error?.message ?? error}`);
         }
+        // Acabó una ronda de enfoque: empieza sola el descanso.
+        if (this._fase === FASES_ENFOQUE.ENFOQUE) {
+            this._rondas++;
+            const duraciones = this._duracionesEnfoque;
+            const largo = this._rondas % duraciones.RONDAS_HASTA_DESCANSO_LARGO === 0;
+            this._fase = FASES_ENFOQUE.DESCANSO;
+            registrarInfo(`Modo enfoque: ronda ${this._rondas} terminada; descanso${largo ? ' largo' : ''}.`);
+            this._arrancar(largo ? duraciones.DESCANSO_LARGO_MS : duraciones.DESCANSO_MS);
+            return;
+        }
+        this._estado = ESTADOS_TEMPORIZADOR.TERMINADO;
+        registrarInfo(this._fase === FASES_ENFOQUE.DESCANSO ? 'Modo enfoque: descanso terminado.' : 'Temporizador: ¡tiempo cumplido!');
         this._emitir();
     }
 

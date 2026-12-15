@@ -8,7 +8,8 @@
  *   node pruebas/capturas/capturar.mjs [carpeta-salida] [escena[@ms][+cristal] ...]
  *
  * Cada escena se fotografía a los ms indicados (por defecto, los de ESPERAS);
- * con `+cristal`, en el estilo vidrio. Las escenas `ventana-*` fotografían las otras ventanas
+ * con `+cristal` (o `+solido`, `+agua`), en ese estilo; `+solido:nord:redondeada` elige también
+ * el tema y la forma. Las escenas `ventana-*` fotografían las otras ventanas
  * (ajustes.html, evento.html, respuesta.html; con `+oscuro`, en modo oscuro). Cada escena empieza sin ajustes
  * guardados.
  * Sirve la carpeta interfaz/ con un servidor propio y habla con Chrome por el
@@ -29,13 +30,16 @@ const ALTO = 400;
 /** Momento de la foto por escena (ms tras cargar). Los avisos duran poco: se fotografían antes. */
 const ESPERAS = {
     'reposo': 900, 'musica': 1500, 'musica-temporizador': 2600, 'volumen': 900, 'cargador': 1300,
-    'copiado': 900, 'abierta-musica': 1800, 'abierta-calendario': 1500, 'abierta-temporizador': 2200, 'menu': 1200,
+    'copiado': 900, 'abierta-portapapeles': 4500, 'bandeja-soltar': 1300, 'bandeja-guardado': 1500, 'bandeja-celular': 1800, 'bandeja-vuelo': 2800, 'abierta-bandeja': 5000, 'abierta-notas': 2500, 'descarga-circulo': 1500, 'descarga-lista': 2000, 'abierta-musica': 1800, 'abierta-calendario': 1500, 'abierta-temporizador': 2200, 'menu': 1200,
     'cargando': 1300, 'abierta-cargando': 2300,
     'whatsapp': 1300, 'whatsapp-varios': 1600, 'telegram': 1300, 'sistema': 1300, 'abierta-notificaciones': 16500,
     'clima-reposo': 1300, 'abierta-clima': 2200, 'abierta-clima-lluvia': 2200, 'abierta-clima-sin-ciudad': 2200,
     'abierta-calendario-eventos': 1500, 'recordatorio': 1300,
-    'ventana-ajustes': 900, 'ventana-ajustes-abajo': 1200, 'ventana-evento': 900, 'ventana-evento-lista': 1500, 'ventana-evento-abajo': 1500, 'ventana-evento-error': 1200,
+    'ventana-ajustes': 900, 'ventana-ajustes-abajo': 1200, 'ventana-ajustes-isla': 1200, 'ventana-evento': 900, 'ventana-evento-lista': 1500, 'ventana-evento-abajo': 1500, 'ventana-evento-error': 1200,
     'ventana-respuesta': 900, 'luz-musica': 1500, 'luz-abierta-musica': 1800,
+    'usb': 1300, 'vpn': 1300, 'impresion': 1300, 'mayusculas': 1100, 'pantalla': 2200, 'terminal': 1300,
+    'abierta-apps': 2200, 'abierta-controles-sonido': 2200, 'ventana-widget': 900, 'ventana-widget-abierto': 1200,
+    'ventana-ajustes-avisos': 1200,
 };
 
 /** Mueve el puntero sobre la isla, cerca de su borde de arriba a la derecha. */
@@ -58,6 +62,20 @@ const VENTANAS = {
     'ventana-ajustes': {pagina: 'ajustes.html', ancho: 520, alto: 720},
     'ventana-ajustes-abajo': {pagina: 'ajustes.html', ancho: 520, alto: 720,
         accion: 'document.scrollingElement.scrollTo(0, 9999)'},
+    // La sección Isla: atajo de teclado y cierre automático.
+    'ventana-ajustes-isla': {pagina: 'ajustes.html', ancho: 520, alto: 720,
+        accion: "[...document.querySelectorAll('.ajustes-seccion')].find(t => t.textContent === 'Isla').scrollIntoView()"},
+    // La sección Avisos: USB, internet, impresora, Bloq Mayús...
+    'ventana-ajustes-avisos': {pagina: 'ajustes.html', ancho: 520, alto: 720,
+        accion: "[...document.querySelectorAll('.ajustes-seccion')].find(t => t.textContent === 'Avisos').scrollIntoView()"},
+    // El widget de música (pequeño y abierto, como en nativo/src/widget_musica.rs).
+    'ventana-widget': {pagina: 'widget.html', ancho: 300, alto: 76},
+    'ventana-widget-abierto': {pagina: 'widget.html', ancho: 420, alto: 250, despues: 1500,
+        preparar: "localStorage.setItem('isla-dinamica:letras-canciones', 'true'); location.reload()", accion: `(() => {
+        const widget = document.querySelector('.isla-widget');
+        widget.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true, button: 0, screenX: 10, screenY: 10}));
+        widget.dispatchEvent(new PointerEvent('pointerup', {bubbles: true, button: 0, screenX: 10, screenY: 10}));
+    })()`},
     'ventana-evento': {pagina: `evento.html?dia=${HOY}`, ancho: 460, alto: 720},
     'ventana-respuesta': {pagina: 'respuesta.html', ancho: 440, alto: 520},
     // Estilo vidrio con el puntero encima (cerca del borde derecho de arriba): la luz que lo sigue.
@@ -151,8 +169,21 @@ async function principal() {
             const [ancho, alto] = ventana ? [ventana.ancho, ventana.alto] : [ANCHO, ALTO];
             await enviar('Emulation.setDeviceMetricsOverride', {width: ancho, height: alto, deviceScaleFactor: 1, mobile: false}, sessionId);
             await enviar('Emulation.setEmulatedMedia', {features: [{name: 'prefers-color-scheme', value: estilo === 'oscuro' ? 'dark' : 'light'}]}, sessionId);
-            const url = ventana ? `${origen}/${ventana.pagina}` : `${origen}/index.html#escena=${escena}&estilo=${estilo}`;
+            const [nombreEstilo, tema = '', forma = ''] = estilo.split(':');
+            const url = ventana ? `${origen}/${ventana.pagina}`
+                : `${origen}/index.html#escena=${escena}&estilo=${nombreEstilo}&tema=${tema}&forma=${forma}`;
             await enviar('Page.navigate', {url}, sessionId);
+            // Las ventanas aparte (el widget) leen el estilo de los ajustes, como en la app.
+            if (ventana && !['clasico', 'oscuro'].includes(nombreEstilo)) {
+                await esperar(300);
+                const ajustes = {'estilo-isla': nombreEstilo, 'tema-isla': tema || undefined, 'forma-isla': forma || undefined};
+                await enviar('Runtime.evaluate', {expression: `(() => {
+                    for (const [clave, valor] of Object.entries(${JSON.stringify(ajustes)}))
+                        localStorage.setItem('isla-dinamica:' + clave, JSON.stringify(valor));
+                    location.reload();
+                })()`}, sessionId);
+                await esperar(500);
+            }
             if (ventana?.preparar) {
                 await esperar(500);
                 await enviar('Runtime.evaluate', {expression: ventana.preparar}, sessionId);
@@ -160,10 +191,10 @@ async function principal() {
             await esperar(ms);
             if (ventana?.accion) {
                 await enviar('Runtime.evaluate', {expression: ventana.accion}, sessionId);
-                await esperar(300);
+                await esperar(ventana.despues ?? 300);
             }
             const {result} = await enviar('Page.captureScreenshot', {format: 'png'}, sessionId);
-            const nombre = `${msTexto ? `${escena}@${ms}` : escena}${estilo === 'clasico' ? '' : `+${estilo}`}`;
+            const nombre = `${msTexto ? `${escena}@${ms}` : escena}${estilo === 'clasico' ? '' : `+${estilo.replaceAll(':', '-')}`}`;
             writeFileSync(join(salida, `${nombre}.png`), Buffer.from(result.data, 'base64'));
             await enviar('Target.closeTarget', {targetId});
             await enviar('Target.disposeBrowserContext', {browserContextId});

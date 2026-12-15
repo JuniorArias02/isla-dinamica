@@ -1665,7 +1665,7 @@ checksum = "007d6e6b91097094791302ccc6cd0588e0700ddac5c6829035bcd71eff4dc433"
 
 [[package]]
 name = "isla-dinamica"
-version = "0.5.0"
+version = "0.6.12"
 dependencies = [
  "base64 0.22.1",
  "serde",
@@ -1674,6 +1674,7 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-single-instance",
  "windows",
+ "windows-collections",
  "windows-core",
 ]
 

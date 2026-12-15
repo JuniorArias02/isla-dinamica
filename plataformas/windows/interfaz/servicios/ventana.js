@@ -41,6 +41,11 @@ export class ServicioVentana {
         invocar('fijar_zona', {zona});
     }
 
+    /** La isla toma el teclado (para escribir una nota). */
+    tomarTeclado() {
+        invocar('isla_tomar_teclado');
+    }
+
     /** Oculta la isla (se vuelve a mostrar desde su icono junto al reloj de Windows). */
     ocultar() {
         invocar('ocultar_isla');
@@ -63,10 +68,6 @@ export class ServicioVentana {
     /** Cierra la ventana "Nuevo evento" (la llama esa misma ventana). */
     cerrarEvento() {
         invocar('cerrar_evento');
-    }
-
-    abrirRegistro() {
-        invocar('abrir_registro');
     }
 
     salir() {

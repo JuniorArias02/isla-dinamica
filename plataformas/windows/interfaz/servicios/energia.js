@@ -15,9 +15,12 @@ export const EVENTOS_ENERGIA = Object.freeze({ENCHUFADO: 'enchufado', DESENCHUFA
 export class MonitorEnergia {
     /**
      * @param {Function} alCambiar - Recibe (evento: EVENTOS_ENERGIA, datos: {porcentaje, llena, minutosRestantes}).
+     * @param {Function} [alCambiarBateria] - Recibe {porcentaje, cargando, llena, minutosRestantes}
+     *   con cada aviso (para el centro de control).
      */
-    constructor(alCambiar) {
+    constructor(alCambiar, alCambiarBateria = null) {
         this._alCambiar = alCambiar;
+        this._alCambiarBateria = alCambiarBateria;
         this._enchufado = null;
         this._dejarDeEscuchar = null;
     }
@@ -38,6 +41,12 @@ export class MonitorEnergia {
     _alRecibir(datos) {
         if (!datos?.hayBateria)
             return;
+        this._alCambiarBateria?.({
+            porcentaje: Math.round(datos.porcentaje),
+            cargando: Boolean(datos.enchufado && !datos.llena),
+            llena: Boolean(datos.llena),
+            minutosRestantes: datos.minutosRestantes ?? null,
+        });
         const anterior = this._enchufado;
         this._enchufado = datos.enchufado;
         if (anterior === null || anterior === datos.enchufado)

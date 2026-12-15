@@ -23,6 +23,9 @@ export const hayNativo = Boolean(tauri?.core?.invoke && tauri?.event?.listen);
 /** @type {Map<string, Set<Function>>} Oyentes del modo demostración. */
 const simulados = new Map();
 
+/** @type {Map<string, Function>} Respuestas del modo demostración a los comandos. */
+const comandosSimulados = new Map();
+
 /**
  * @param {string} evento - Nombre del evento que emite Rust (ver nativo/src/eventos.rs).
  * @param {Function} alRecibir - Recibe los datos del evento.
@@ -45,7 +48,7 @@ export async function escuchar(evento, alRecibir) {
 export async function invocar(comando, argumentos = {}) {
     if (!hayNativo) {
         registrarDepuracion(`puente (demo): ${comando} ${JSON.stringify(argumentos)}`);
-        return null;
+        return comandosSimulados.get(comando)?.(argumentos) ?? null;
     }
     try {
         return await tauri.core.invoke(comando, argumentos);
@@ -89,4 +92,13 @@ export function invocarSinRegistro(comando, argumentos = {}) {
 export function simular(evento, datos) {
     for (const alRecibir of simulados.get(evento) ?? [])
         alRecibir(datos);
+}
+
+/**
+ * Modo demostración: lo que responde un comando (en vez de null).
+ * @param {string} comando
+ * @param {Function} responder - (argumentos) → respuesta.
+ */
+export function simularComando(comando, responder) {
+    comandosSimulados.set(comando, responder);
 }

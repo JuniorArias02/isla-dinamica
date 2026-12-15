@@ -8,6 +8,7 @@
 import {ejecutar, prueba, igual, verdadero} from '../utilidades.js';
 import {
     reconocerLlamadaEntrante,
+    esDeKdeConnect,
     clasificarFlujo,
     detectarLlamada,
 } from '../../nucleo/dominio/reconocedorLlamadas.js';
@@ -20,7 +21,7 @@ ejecutar('Llamadas', async () => {
         const llamada = reconocerLlamadaEntrante({
             titulo: 'Ana', texto: 'Llamada de voz entrante', botones: ['Rechazar', 'Contestar'],
         });
-        igual(llamada, {esVideo: false, contestar: 1, rechazar: 0});
+        igual(llamada, {esVideo: false, contestar: 1, rechazar: 0, silenciar: -1});
     });
 
     await prueba('el aviso real de WhatsApp Web en Brave (crítico, con "Aceptar" y "Rechazar") se reconoce', () => {
@@ -28,13 +29,22 @@ ejecutar('Llamadas', async () => {
         const llamada = reconocerLlamadaEntrante({
             titulo: 'Ana Ruiz', texto: 'Llamada entrante', botones: ['Aceptar', 'Rechazar', 'Configuración'],
         });
-        igual(llamada, {esVideo: false, contestar: 0, rechazar: 1});
+        igual(llamada, {esVideo: false, contestar: 0, rechazar: 1, silenciar: -1});
     });
 
     await prueba('una videollamada sin botones se reconoce (se contestará abriendo la app)', () => {
         igual(reconocerLlamadaEntrante({titulo: 'Luis', texto: 'Videollamada entrante'}),
-            {esVideo: true, contestar: -1, rechazar: -1});
+            {esVideo: true, contestar: -1, rechazar: -1, silenciar: -1});
         verdadero(reconocerLlamadaEntrante({titulo: 'Meet', texto: 'Luis is calling you'}), 'en inglés');
+    });
+
+    await prueba('una llamada del celular (KDE Connect) se reconoce con su botón de silenciar', () => {
+        igual(reconocerLlamadaEntrante({titulo: 'Ana', texto: 'Llamada entrante de Ana', botones: ['Silenciar llamada']}),
+            {esVideo: false, contestar: -1, rechazar: -1, silenciar: 0});
+        igual(reconocerLlamadaEntrante({titulo: 'Ana', texto: 'Incoming call from Ana', botones: ['Mute Call']})?.silenciar, 0);
+        verdadero(esDeKdeConnect({nombreApp: 'KDE Connect'}));
+        verdadero(esDeKdeConnect({idApp: 'org.kde.kdeconnect.daemon.desktop'}));
+        verdadero(!esDeKdeConnect({nombreApp: 'WhatsApp', idApp: 'brave-whatsapp.desktop'}));
     });
 
     await prueba('una llamada perdida o un mensaje normal no son llamadas sonando', () => {

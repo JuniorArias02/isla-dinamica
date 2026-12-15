@@ -2,8 +2,11 @@
 // SPDX-FileCopyrightText: 2026 JuniorArias02
 
 /**
- * SelectorRuido — tres botones para el modo de ruido de los AirPods:
- * Cancelación · Normal · Transparencia. El activo se resalta.
+ * SelectorRuido — botones para el modo de ruido de los AirPods. El activo se resalta.
+ *
+ * Cada modelo tiene los suyos (nucleo/dominio/airpods.js): los Pro 2 y los AirPods 4 con
+ * cancelación también "Adaptativo"; los AirPods 1 a 4 sin cancelación, ninguno (el selector
+ * no se ve). Si no se sabe el modelo (clones), Cancelación · Normal · Transparencia.
  */
 
 import Clutter from 'gi://Clutter';
@@ -11,15 +14,21 @@ import GObject from 'gi://GObject';
 import St from 'gi://St';
 
 import {MODOS_RUIDO} from '../../constantes.js';
+import {MODOS} from '../../../nucleo/dominio/airpods.js';
 import {protegido} from '../../registro.js';
 import {icono, ICONOS} from '../iconos.js';
 import {agregarEfectoPulsacion} from '../animaciones.js';
 
-const OPCIONES = Object.freeze([
-    {modo: MODOS_RUIDO.CANCELACION, icono: ICONOS.RUIDO_CANCELACION, texto: 'Cancelación'},
-    {modo: MODOS_RUIDO.APAGADO, icono: ICONOS.RUIDO_APAGADO, texto: 'Normal'},
-    {modo: MODOS_RUIDO.TRANSPARENCIA, icono: ICONOS.RUIDO_TRANSPARENCIA, texto: 'Transparencia'},
-]);
+/** Cada modo por su nombre del núcleo: código AAP, icono y texto. */
+const OPCIONES = Object.freeze({
+    [MODOS.CANCELACION]: {modo: MODOS_RUIDO.CANCELACION, icono: ICONOS.RUIDO_CANCELACION, texto: 'Cancelación'},
+    [MODOS.ADAPTATIVO]: {modo: MODOS_RUIDO.ADAPTATIVO, icono: ICONOS.RUIDO_ADAPTATIVO, texto: 'Adaptativo'},
+    [MODOS.TRANSPARENCIA]: {modo: MODOS_RUIDO.TRANSPARENCIA, icono: ICONOS.RUIDO_TRANSPARENCIA, texto: 'Transparencia'},
+    [MODOS.NORMAL]: {modo: MODOS_RUIDO.APAGADO, icono: ICONOS.RUIDO_APAGADO, texto: 'Normal'},
+});
+
+/** Sin modelo conocido (clones): los tres de siempre. */
+const MODOS_SIN_MODELO = Object.freeze([MODOS.CANCELACION, MODOS.NORMAL, MODOS.TRANSPARENCIA]);
 
 export const SelectorRuido = GObject.registerClass(
 class SelectorRuido extends St.BoxLayout {
@@ -28,8 +37,24 @@ class SelectorRuido extends St.BoxLayout {
      */
     _init(alSeleccionar) {
         super._init({style_class: 'isla-selector-ruido', x_expand: true});
+        this._alSeleccionar = alSeleccionar;
+        this._botones = [];
+        this._modos = null;
+        this._modoActivo = null;
+        this.establecerModos(MODOS_SIN_MODELO);
+    }
 
-        this._botones = OPCIONES.map(opcion => {
+    /**
+     * Los modos que muestra (según el modelo), en orden.
+     * @param {string[]} modos - Valores de MODOS (nucleo/dominio/airpods.js).
+     */
+    establecerModos(modos) {
+        if (this._modos && modos.join() === this._modos.join())
+            return;
+        this._modos = [...modos];
+        this.destroy_all_children();
+        this._botones = modos.map(nombre => {
+            const opcion = OPCIONES[nombre];
             const contenido = new St.BoxLayout({
                 orientation: Clutter.Orientation.VERTICAL,
                 x_align: Clutter.ActorAlign.CENTER,
@@ -53,12 +78,13 @@ class SelectorRuido extends St.BoxLayout {
             });
             boton.connect('clicked', protegido(`modo de ruido ${opcion.texto}`, () => {
                 this.establecerModo(opcion.modo);
-                alSeleccionar(opcion.modo);
+                this._alSeleccionar(opcion.modo);
             }));
             agregarEfectoPulsacion(boton);
             this.add_child(boton);
             return {modo: opcion.modo, boton};
         });
+        this.establecerModo(this._modoActivo);
     }
 
     /**
@@ -66,6 +92,7 @@ class SelectorRuido extends St.BoxLayout {
      * @param {number|null} modo - null si aún no se sabe.
      */
     establecerModo(modo) {
+        this._modoActivo = modo;
         for (const {modo: modoBoton, boton} of this._botones) {
             if (modoBoton === modo)
                 boton.add_style_class_name('activo');

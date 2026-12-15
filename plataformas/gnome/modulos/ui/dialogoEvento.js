@@ -19,6 +19,7 @@
  *   │ ╭──────────────────────────────────╮ │
  *   │ │ Aviso       ‹ 15 min antes ›     │ │
  *   │ │ Calendario  ‹ Personal ›         │ │   solo si hay más de uno
+ *   │ │ Contar días ‹ No ›               │ │   "Faltan 12 días" en la página Calendario
  *   │ ╰──────────────────────────────────╯ │
  *   │ [   Cancelar   ]   [   Guardar    ]  │
  *   ╰──────────────────────────────────────╯
@@ -80,7 +81,7 @@ class DialogoEvento extends ModalDialog.ModalDialog {
      * @param {object} opciones
      * @param {Date} opciones.dia - Día propuesto.
      * @param {Function} opciones.obtenerCalendarios - () → Promise<{uid, nombre}[]>: dónde se puede guardar.
-     * @param {Function} opciones.alGuardar - (evento, uidCalendario) → Promise.
+     * @param {Function} opciones.alGuardar - (evento, uidCalendario, {cuentaRegresiva}) → Promise.
      * @param {Function} opciones.alAbrirCalendario - Abre la app Calendario.
      */
     _init({dia, obtenerCalendarios, alGuardar, alAbrirCalendario}) {
@@ -120,6 +121,7 @@ class DialogoEvento extends ModalDialog.ModalDialog {
             this._alAbrirCalendario = null;
             this._botonGuardar = null;
             this._calendario = null;
+            this._cuentaRegresiva = null;
         });
 
         this._alCambiarTipo();
@@ -128,15 +130,14 @@ class DialogoEvento extends ModalDialog.ModalDialog {
     }
 
     /**
-     * Liquid Glass: muestra (o quita) el vidrio de verdad. Lo llama GestorEstilos.
-     * @param {boolean} activo
+     * Lo que el estilo elegido pide (lo llama GestorEstilos): aquí solo el vidrio de verdad.
+     * @param {import('./estilos/estilos.js').DefinicionEstilo} definicion
      */
-    establecerVidrio(activo) {
-        this._vidrio.visible = activo;
+    establecerEstilo({vidrio}) {
+        this._vidrio.visible = Boolean(vidrio);
+        if (vidrio)
+            this._vidrio.establecerTipo(vidrio);
     }
-
-    /** La luz que sigue al puntero no se usa aquí (lo pide GestorEstilos a toda raíz). */
-    establecerLuz() {}
 
     // ───────────────────────── Construcción ─────────────────────────
 
@@ -223,7 +224,9 @@ class DialogoEvento extends ModalDialog.ModalDialog {
         this._calendario = new SelectorPasos({nombre: 'Calendario'});
         this._filaCalendario = fila('Calendario', this._calendario);
         this._filaCalendario.visible = false;
-        return tarjeta(fila('Aviso', this._aviso), this._filaCalendario);
+        this._cuentaRegresiva = new SelectorPasos({nombre: 'Contar días'});
+        this._cuentaRegresiva.establecerOpciones([{valor: false, texto: 'No'}, {valor: true, texto: 'En la isla'}], false);
+        return tarjeta(fila('Aviso', this._aviso), this._filaCalendario, fila('Contar días', this._cuentaRegresiva));
     }
 
     _crearBotones() {
@@ -310,7 +313,7 @@ class DialogoEvento extends ModalDialog.ModalDialog {
         this._botonGuardar.label = 'Guardando…';
         this._mostrarMensaje('');
         try {
-            await this._alGuardar(evento, this._calendario.valor);
+            await this._alGuardar(evento, this._calendario.valor, {cuentaRegresiva: this._cuentaRegresiva.valor === true});
             this.close();
         } catch (error) {
             // Si el diálogo ya se cerró (p. ej. se bloqueó la pantalla), no hay nada que mostrar.

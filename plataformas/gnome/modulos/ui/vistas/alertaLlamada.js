@@ -12,6 +12,9 @@
  * existe; si no, solo quita la alerta (la llamada sigue sonando en la app).
  * Tocar el resto de la alerta abre la app.
  *
+ * Si suena en el celular (KDE Connect): "Celular · Llamada", sin botón verde (se contesta en
+ * el celular) y el rojo silencia el timbre.
+ *
  * Mientras se ve, el teléfono del botón verde late. Los botones llevan la clase
  * `isla-captura-clic`: el clic en ellos no cuenta como toque en la alerta.
  */
@@ -87,19 +90,30 @@ class AlertaLlamada extends St.BoxLayout {
         const {llamada, aplicacion} = datos;
         this._titulo.text = datos.titulo || 'Llamada';
         const tipo = llamada?.esVideo ? 'Videollamada' : 'Llamada';
-        this._detalle.text = aplicacion?.nombre ? `${aplicacion.nombre} · ${tipo}` : tipo;
+        const delCelular = Boolean(llamada?.delCelular);
+        const origen = delCelular ? 'Celular' : aplicacion?.nombre;
+        this._detalle.text = origen ? `${origen} · ${tipo}` : tipo;
+        this._botonContestar.visible = !delCelular;
+        this._botonRechazar.child.gicon = icono(delCelular ? ICONOS.VOLUMEN_SILENCIADO : ICONOS.COLGAR);
         // Sin botón de rechazar en el aviso: el rojo solo quita la alerta.
-        this._botonRechazar.accessible_name = llamada?.rechazar ? 'Rechazar' : 'Quitar el aviso';
+        if (delCelular)
+            this._botonRechazar.accessible_name = 'Silenciar';
+        else
+            this._botonRechazar.accessible_name = llamada?.rechazar ? 'Rechazar' : 'Quitar el aviso';
         this._botonContestar.accessible_name = llamada?.contestar ? 'Contestar' : `Abrir ${aplicacion?.nombre ?? 'la app'}`;
         this._botonContestar.child.gicon = icono(llamada?.esVideo ? ICONOS.CAMARA : ICONOS.TELEFONO);
-        this._avatar.establecer({imagen: datos.imagen ?? null, iconoApp: datos.iconoApp ?? null});
+        this._avatar.establecer({
+            imagen: datos.imagen ?? null,
+            iconoApp: delCelular ? icono(ICONOS.CELULAR) : datos.iconoApp ?? null,
+        });
     }
 
     animarEntrada() {
         aparecerConRebote(this._avatar, {retraso: 60, escalaInicial: 0.4});
         deslizarEntrada(this._textos, {retraso: 100});
         aparecerConRebote(this._botonRechazar, {retraso: 140, escalaInicial: 0.3});
-        aparecerConRebote(this._botonContestar, {retraso: 180, escalaInicial: 0.3});
+        if (this._botonContestar.visible)
+            aparecerConRebote(this._botonContestar, {retraso: 180, escalaInicial: 0.3});
     }
 
     animarActualizacion() {
@@ -111,7 +125,7 @@ class AlertaLlamada extends St.BoxLayout {
             return;
         this._latiendo = debeLatir;
         // Late el icono (el botón usa su propia opacidad al aparecer con rebote).
-        if (debeLatir)
+        if (debeLatir && this._botonContestar.visible)
             latir(this._botonContestar.child);
         else
             detenerLatido(this._botonContestar.child);

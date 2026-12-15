@@ -13,6 +13,7 @@
  *   │ Hora             [ 15:00           ◷ ] │
  *   │ Duración         [ 1 h             ▾ ] │
  *   │ Aviso            [ 15 min antes    ▾ ] │
+ *   │ Contar días      [ No              ▾ ] │   "Faltan 12 días" en la página Calendario
  *   ╰───────────────────────────────────────╯
  *   PRÓXIMOS EVENTOS
  *   ▍ Cita con el médico · lun 30 nov · 16:30          Borrar
@@ -20,7 +21,7 @@
  *                          [ Cancelar ] [ Guardar ]   ← fijos abajo
  *
  * Guarda y borra con las acciones que recibe (servicios/recordatorios.js); la isla se
- * entera sola (ajuste EVENTOS, compartido entre ventanas).
+ * entera sola (ajustes EVENTOS y CUENTAS_REGRESIVAS, compartidos entre ventanas).
  */
 
 import {crear, ponerTexto} from '../dom.js';
@@ -85,7 +86,7 @@ function fila(nombre, control) {
 export class PanelEvento {
     /**
      * @param {object} acciones
-     * @param {Function} acciones.agregar - Guarda un evento nuevo.
+     * @param {Function} acciones.agregar - Guarda un evento nuevo: (evento, {cuentaRegresiva}).
      * @param {Function} acciones.borrar - Borra un evento por su id.
      * @param {Function} acciones.cerrar - Cierra la ventana.
      * @param {Date} [dia] - Día propuesto.
@@ -126,6 +127,8 @@ export class PanelEvento {
         ponerOpciones(this._duracion, EVENTOS.DURACIONES_MIN.map(minutos => ({valor: minutos, texto: textoDuracion(minutos)})),
             EVENTOS.DURACION_PREDETERMINADA_MIN);
         this._aviso = desplegable('Aviso');
+        this._cuentaRegresiva = desplegable('Contar días');
+        ponerOpciones(this._cuentaRegresiva, [{valor: 'no', texto: 'No'}, {valor: 'si', texto: 'En la isla'}], 'no');
 
         this._filaHora = fila('Hora', this._hora);
         this._filaDuracion = fila('Duración', this._duracion);
@@ -143,6 +146,7 @@ export class PanelEvento {
                     this._filaHora,
                     this._filaDuracion,
                     fila('Aviso', this._aviso),
+                    fila('Contar días', this._cuentaRegresiva),
                 ]),
                 this._mensaje,
                 crear('h2', 'evento-seccion', ['Próximos eventos']),
@@ -224,7 +228,7 @@ export class PanelEvento {
             this._titulo.focus();
             return;
         }
-        this._acciones.agregar(evento);
+        this._acciones.agregar(evento, {cuentaRegresiva: this._cuentaRegresiva.value === 'si'});
         this._acciones.cerrar();
     }
 

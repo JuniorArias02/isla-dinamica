@@ -8,7 +8,8 @@
 
 import {ejecutar, prueba, igual, verdadero} from '../utilidades.js';
 import {
-    FUENTES_CLIMA, ICONOS_CLIMA, codigoDeSimboloMet, describirCodigo, formatearTemperatura,
+    codigoSegunLluvia,
+    FUENTES_CLIMA, ICONOS_CLIMA, codigoDeSimboloMet, describirCodigo, formatearHumedad, formatearTemperatura, formatearViento,
     interpretarBusqueda, interpretarPronostico, interpretarPronosticoMet, nombreCompletoLugar,
     pedirPronostico, urlBusqueda, urlPronostico, urlPronosticoMet,
 } from '../../nucleo/dominio/clima.js';
@@ -19,7 +20,10 @@ const MEDELLIN = {nombre: 'Medellín', region: 'Antioquia', pais: 'Colombia', la
 function respuesta(temperatura = 24) {
     const horas = Array.from({length: 24}, (_, h) => `2026-11-30T${String(h).padStart(2, '0')}:00`);
     return {
-        current: {time: '2026-11-30T10:45', temperature_2m: temperatura, apparent_temperature: 25, weather_code: 0, is_day: 1},
+        current: {
+            time: '2026-11-30T10:45', temperature_2m: temperatura, apparent_temperature: 25, weather_code: 0, is_day: 1,
+            relative_humidity_2m: 62, wind_speed_10m: 11.4, wind_direction_10m: 225,
+        },
         hourly: {
             time: horas,
             temperature_2m: horas.map((_, h) => 10 + h),
@@ -39,7 +43,7 @@ function respuestaMet() {
     return {properties: {timeseries: Array.from({length: 30}, (_, h) => ({
         time: new Date(INICIO_MET_MS + h * HORA_MS).toISOString().replace('.000', ''),
         data: {
-            instant: {details: {air_temperature: 20 + h}},
+            instant: {details: {air_temperature: 20 + h, relative_humidity: 80, wind_speed: 5, wind_from_direction: 0}},
             next_1_hours: {summary: {symbol_code: simbolos[h % simbolos.length]}},
         },
     }))}};
@@ -55,6 +59,24 @@ ejecutar('Clima', async () => {
         igual(describirCodigo(1234).icono, ICONOS_CLIMA.NUBES);
     });
 
+    await prueba('llovizna sin agua de verdad = parcialmente nublado', () => {
+        igual(codigoSegunLluvia(51, 0.12), 2);
+        igual(codigoSegunLluvia(61, 0.1), 2);
+        igual(codigoSegunLluvia(61, 1.5), 61);
+        igual(codigoSegunLluvia(51, null), 51);
+        igual(codigoSegunLluvia(65, 0), 65);
+        igual(codigoSegunLluvia(0, 0), 0);
+        // Open-Meteo: 0,03 mm en 15 min (0,12 mm/h) con código 51 → sol con nubes.
+        const datos = interpretarPronostico({
+            current: {time: '2026-12-04T14:45', interval: 900, temperature_2m: 33, weather_code: 51, is_day: 1, precipitation: 0.03},
+            hourly: {time: ['2026-12-04T15:00', '2026-12-04T16:00'], temperature_2m: [33, 32], weather_code: [51, 63],
+                is_day: [1, 1], precipitation: [0.1, 2.4]},
+        });
+        igual(datos.descripcion, 'Parcialmente nublado');
+        igual(datos.horas[1].icono, 'sol-nubes');
+        igual(datos.horas[2].icono, 'lluvia');
+    });
+
     await prueba('temperatura: redondea y nunca "-0°"', () => {
         igual(formatearTemperatura(23.6), '24°');
         igual(formatearTemperatura(-0.4), '0°');
@@ -65,6 +87,7 @@ ejecutar('Clima', async () => {
         const url = urlPronostico(MEDELLIN, UNIDADES_TEMPERATURA.FAHRENHEIT);
         verdadero(url.includes('latitude=6.2518') && url.includes('longitude=-75.5636'), url);
         verdadero(url.includes('temperature_unit=fahrenheit') && url.includes('timezone=auto'), url);
+        verdadero(url.includes('wind_speed_unit=mph') && url.includes('relative_humidity_2m'), url);
         verdadero(!urlPronostico(MEDELLIN).includes('temperature_unit'), 'en °C no se pide unidad');
         igual(urlBusqueda('M'), null);
         verdadero(urlBusqueda(' Medellín ').includes('name=Medell%C3%ADn'), 'nombre codificado');
@@ -89,6 +112,16 @@ ejecutar('Clima', async () => {
         igual(datos.horas.map(h => h.etiqueta), ['Ahora', '11:00', '12:00', '13:00', '14:00']);
         igual(datos.horas[2].icono, ICONOS_CLIMA.LLUVIA);
         igual(datos.horas[1].temperatura, 21);
+        igual([datos.humedad, datos.viento, datos.direccionViento], [62, 11.4, 225]);
+    });
+
+    await prueba('viento y humedad: texto con unidad y flecha hacia donde va', () => {
+        igual(formatearViento(11.4, 225), '11 km/h ↗');
+        igual(formatearViento(7, 0, UNIDADES_TEMPERATURA.FAHRENHEIT), '7 mph ↓');
+        igual(formatearViento(0.2, 90), '0 km/h');
+        igual(formatearViento(null, 90), '--');
+        igual(formatearHumedad(61.6), '62 %');
+        igual(formatearHumedad(undefined), '--');
     });
 
     await prueba('pronóstico: respuesta sin clima actual = error', () => {
@@ -121,6 +154,7 @@ ejecutar('Clima', async () => {
         igual(datos.temperatura, 21);
         igual(datos.descripcion, 'Lluvia');
         igual(datos.sensacion, null);
+        igual([datos.humedad, datos.viento, datos.direccionViento], [80, 18, 0]);
         igual(datos.horas.length, 5);
         igual(datos.horas.map(h => h.temperatura), [21, 22, 23, 24, 25]);
         igual(datos.horas[2].icono, ICONOS_CLIMA.LUNA);

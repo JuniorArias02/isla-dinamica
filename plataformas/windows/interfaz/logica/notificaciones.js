@@ -13,6 +13,7 @@
 
 import {reconocerApp} from '../nucleo/dominio/reconocedorApps.js';
 import {reconocerLlamadaEntrante} from '../nucleo/dominio/reconocedorLlamadas.js';
+import {esComandoTerminado} from '../nucleo/dominio/terminal.js';
 
 /** Un texto que solo es una web ("web.whatsapp.com"): el origen que pone el navegador. */
 const PATRON_WEB = /^(?:https?:\/\/)?([a-z0-9-]+(?:\.[a-z0-9-]+)+)\/?$/i;
@@ -65,5 +66,7 @@ export function normalizarNotificacion(nativa) {
         silenciosa: false,
         // Llamada sonando (sus avisos propios llegarán en otra fase): de momento, solo se marca.
         esLlamada: Boolean(llamada),
+        // La terminal terminó un comando (su aviso "Comando completado"), como en Ubuntu.
+        terminal: esComandoTerminado({titulo, nombreApp: nativa.nombreApp ?? '', idApp: nativa.idApp ?? ''}),
     };
 }

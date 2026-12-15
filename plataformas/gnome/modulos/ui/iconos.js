@@ -25,6 +25,8 @@ export const ICONOS = Object.freeze({
     SIGUIENTE: 'siguiente',
     ANTERIOR: 'anterior',
     AURICULARES: 'auriculares',
+    AIRPODS_PRO: 'airpods-pro',
+    AIRPODS_MAX: 'airpods-max',
     NOTA: 'nota',
     CAMPANA: 'campana',
     RAYO: 'rayo',
@@ -32,6 +34,7 @@ export const ICONOS = Object.freeze({
     RUIDO_APAGADO: 'ruido-apagado',
     RUIDO_CANCELACION: 'ruido-cancelacion',
     RUIDO_TRANSPARENCIA: 'ruido-transparencia',
+    RUIDO_ADAPTATIVO: 'ruido-adaptativo',
     LUNA: 'luna',
     TEMPORIZADOR: 'temporizador',
     CHECK: 'check',
@@ -41,6 +44,16 @@ export const ICONOS = Object.freeze({
     DETENER: 'detener',
     CAPTURA: 'captura',
     TELEFONO: 'telefono',
+    /** El celular vinculado (KDE Connect). */
+    CELULAR: 'celular',
+    /** La terminal (aviso de comando terminado). */
+    TERMINAL: 'terminal',
+    USB: 'usb',
+    IMPRESORA: 'impresora',
+    CABLE: 'cable',
+    MAYUSCULAS: 'mayusculas',
+    PANTALLA: 'pantalla',
+    OJO: 'ojo',
     COLGAR: 'colgar',
     MICROFONO: 'microfono',
     MICROFONO_SILENCIADO: 'microfono-silenciado',
@@ -51,7 +64,41 @@ export const ICONOS = Object.freeze({
     ADELANTE: 'adelante',
     RESPONDER: 'responder',
     ENVIAR: 'enviar',
+    CERRAR: 'cerrar',
+    BANDEJA: 'bandeja',
+    DESCARGA: 'descarga',
+    CARPETA: 'carpeta',
+    VIENTO: 'viento',
+    TERMOMETRO: 'termometro',
+    GOTA: 'gota',
+    VOLUMEN: 'volumen',
+    VOLUMEN_SILENCIADO: 'volumen-silenciado',
+    BRILLO: 'brillo',
+    WIFI: 'wifi',
+    BLUETOOTH: 'bluetooth',
+    CANDADO: 'candado',
+    ENCENDIDO: 'encendido',
+    REINICIAR: 'reiniciar',
+    PROCESADOR: 'procesador',
+    MEMORIA: 'memoria',
+    DISCO: 'disco',
+    SUBIDA: 'subida',
+    BAJADA: 'bajada',
+    SUSPENDER: 'suspender',
+    ENGRANAJE: 'engranaje',
 });
+
+/** Icono según la forma de los audífonos (nucleo/dominio/airpods.js, FORMAS). */
+const ICONO_POR_FORMA = Object.freeze({pro: ICONOS.AIRPODS_PRO, max: ICONOS.AIRPODS_MAX});
+
+/**
+ * Nombre del icono para unos audífonos: AirPods con palito, Pro con almohadilla o de diadema.
+ * @param {object|null} modelo - De nucleo/dominio/airpods.js (o null: los de siempre).
+ * @returns {string} Uno de ICONOS.
+ */
+export function iconoDeAudifonos(modelo) {
+    return ICONO_POR_FORMA[modelo?.forma] ?? ICONOS.AURICULARES;
+}
 
 let rutaIconos = null;
 const cache = new Map();

@@ -8,14 +8,17 @@
  *   pedirPronostico()                 → prueba cada fuente de FUENTES_CLIMA en orden.
  *   urlPronostico() / urlBusqueda()   → qué pedir a Open-Meteo (la fuente principal).
  *   urlPronosticoMet()                → qué pedir a MET Norway (el respaldo).
- *   interpretarPronostico[Met]()      → {temperatura, descripcion, icono, maxima, minima, horas[]}.
+ *   interpretarPronostico[Met]()      → {temperatura, descripcion, icono, maxima, minima, viento, humedad, horas[]}.
  *   interpretarBusqueda()             → ciudades para elegir (solo Open-Meteo).
  *   describirCodigo()                 → código del tiempo (WMO) → "Lluvia" + icono.
  */
 
 import {CLIMA, UNIDADES_TEMPERATURA} from '../constantes.js';
 
-const MS_POR_HORA = 60 * 60 * 1000;
+const MS_POR_MINUTO = 60 * 1000;
+const MS_POR_HORA = 60 * MS_POR_MINUTO;
+/** Open-Meteo da el clima actual cada 15 minutos (si la respuesta no dice otra cosa). */
+const SEGUNDOS_INTERVALO_ACTUAL = 900;
 
 /** Iconos del clima (archivos `iconos/clima/<nombre>.svg`, en color). */
 export const ICONOS_CLIMA = Object.freeze({
@@ -54,6 +57,23 @@ const TABLA_CODIGOS = [
     [[96, 99], 'Tormenta con granizo', ICONOS_CLIMA.TORMENTA],
 ];
 
+/** Códigos WMO de lluvia o llovizna leve: los que el pronóstico pone con casi nada de agua. */
+const CODIGOS_LLUVIA_LEVE = [51, 53, 55, 56, 57, 61, 80];
+const CODIGO_PARCIALMENTE_NUBLADO = 2;
+
+/**
+ * Corrige la "llovizna" de los pronósticos que no trae agua de verdad (ver
+ * CLIMA.LLUVIA_MINIMA_MM_HORA): se queda en parcialmente nublado. Sin dato de lluvia, no toca nada.
+ * @param {number} codigo - Código WMO.
+ * @param {number|null|undefined} mmPorHora - Lluvia prevista o caída en una hora.
+ * @returns {number} Código WMO.
+ */
+export function codigoSegunLluvia(codigo, mmPorHora) {
+    if (!CODIGOS_LLUVIA_LEVE.includes(Number(codigo)) || !Number.isFinite(mmPorHora))
+        return codigo;
+    return mmPorHora < CLIMA.LLUVIA_MINIMA_MM_HORA ? CODIGO_PARCIALMENTE_NUBLADO : codigo;
+}
+
 /**
  * @param {number} codigo - Código WMO.
  * @param {boolean} [esDeDia]
@@ -76,14 +96,18 @@ export function urlPronostico(lugar, unidad = UNIDADES_TEMPERATURA.CELSIUS) {
     const parametros = [
         `latitude=${Number(lugar.latitud).toFixed(4)}`,
         `longitude=${Number(lugar.longitud).toFixed(4)}`,
-        'current=temperature_2m,apparent_temperature,weather_code,is_day',
-        'hourly=temperature_2m,weather_code,is_day',
+        'current=temperature_2m,apparent_temperature,weather_code,is_day,relative_humidity_2m,wind_speed_10m,wind_direction_10m,precipitation',
+        'hourly=temperature_2m,weather_code,is_day,precipitation',
         'daily=temperature_2m_max,temperature_2m_min',
+        // La lluvia de la próxima hora en tramos de 15 min (para "Va a llover"): la misma petición.
+        'minutely_15=precipitation',
+        `forecast_minutely_15=${CLIMA.TRAMOS_PRONOSTICO}`,
         'timezone=auto',
         'forecast_days=2',
     ];
+    // En °F el viento va en millas por hora; en °C, en km/h (lo que da Open-Meteo sin pedir nada).
     if (unidad === UNIDADES_TEMPERATURA.FAHRENHEIT)
-        parametros.push('temperature_unit=fahrenheit');
+        parametros.push('temperature_unit=fahrenheit', 'wind_speed_unit=mph');
     return `${CLIMA.URL_PRONOSTICO}?${parametros.join('&')}`;
 }
 
@@ -135,11 +159,47 @@ export function formatearTemperatura(temperatura) {
     return `${Math.round(temperatura) || 0}°`;
 }
 
+/** Flechas hacia donde VA el viento, empezando por el norte y girando como el reloj. */
+const FLECHAS_VIENTO = Object.freeze(['↑', '↗', '→', '↘', '↓', '↙', '←', '↖']);
+
+/** MET Norway da el viento en m/s. */
+const KMH_POR_MS = 3.6;
+const MPH_POR_MS = 2.23694;
+
+/**
+ * "11 km/h ↗". La dirección es de dónde viene el viento (como la dan los servicios); la
+ * flecha apunta hacia donde va.
+ * @param {number|null} velocidad - En km/h (°C) o mph (°F).
+ * @param {number|null} direccion - Grados (0 = viene del norte).
+ * @param {string} [unidad] - UNIDADES_TEMPERATURA: decide km/h o mph.
+ * @returns {string}
+ */
+export function formatearViento(velocidad, direccion, unidad = UNIDADES_TEMPERATURA.CELSIUS) {
+    if (!Number.isFinite(velocidad))
+        return '--';
+    const redondeada = Math.round(velocidad);
+    const texto = `${redondeada} ${unidad === UNIDADES_TEMPERATURA.FAHRENHEIT ? 'mph' : 'km/h'}`;
+    if (!Number.isFinite(direccion) || redondeada === 0)
+        return texto;
+    const haciaDonde = (((direccion + 180) % 360) + 360) % 360;
+    return `${texto} ${FLECHAS_VIENTO[Math.round(haciaDonde / 45) % FLECHAS_VIENTO.length]}`;
+}
+
+/**
+ * @param {number|null} humedad - Porcentaje.
+ * @returns {string} "62 %" ("--" si no hay dato).
+ */
+export function formatearHumedad(humedad) {
+    return Number.isFinite(humedad) ? `${Math.round(humedad)} %` : '--';
+}
+
 /**
  * @param {object} json - Respuesta del pronóstico de Open-Meteo (`urlPronostico`).
  * @returns {{temperatura: number, sensacion: number|null, descripcion: string, icono: string,
- *   esDeDia: boolean, maxima: number|null, minima: number|null,
+ *   esDeDia: boolean, maxima: number|null, minima: number|null, humedad: number|null,
+ *   viento: number|null, direccionViento: number|null,
  *   horas: {etiqueta: string, temperatura: number, icono: string}[]}}
+ *   El viento va en la unidad pedida en `urlPronostico` (km/h o mph).
  * @throws {Error} Si la respuesta no trae el clima actual.
  */
 export function interpretarPronostico(json) {
@@ -148,7 +208,10 @@ export function interpretarPronostico(json) {
         throw new Error('la respuesta del clima no trae la temperatura actual');
 
     const esDeDia = actual.is_day !== 0;
-    const {descripcion, icono} = describirCodigo(actual.weather_code, esDeDia);
+    // `current.precipitation` es lo caído en el intervalo (15 min): se pasa a mm por hora.
+    const segundosIntervalo = Number(actual.interval) > 0 ? Number(actual.interval) : SEGUNDOS_INTERVALO_ACTUAL;
+    const lluviaAhora = Number.isFinite(actual.precipitation) ? actual.precipitation * 3600 / segundosIntervalo : null;
+    const {descripcion, icono} = describirCodigo(codigoSegunLluvia(actual.weather_code, lluviaAhora), esDeDia);
     const horas = [{etiqueta: 'Ahora', temperatura: actual.temperature_2m, icono}];
 
     // Las horas vienen en la hora local de la ciudad ("2026-11-30T14:00"), igual que `current.time`.
@@ -161,12 +224,14 @@ export function interpretarPronostico(json) {
         horas.push({
             etiqueta: String(tiempos[i]).slice(11, 16),
             temperatura,
-            icono: describirCodigo(json.hourly.weather_code?.[i], json.hourly.is_day?.[i] !== 0).icono,
+            icono: describirCodigo(codigoSegunLluvia(json.hourly.weather_code?.[i], json.hourly.precipitation?.[i]),
+                json.hourly.is_day?.[i] !== 0).icono,
         });
     }
 
     const numero = valor => (Number.isFinite(valor) ? valor : null);
     return {
+        lluviaEn: minutosHastaLluvia(json, lluviaAhora),
         temperatura: actual.temperature_2m,
         sensacion: numero(actual.apparent_temperature),
         descripcion,
@@ -174,7 +239,54 @@ export function interpretarPronostico(json) {
         esDeDia,
         maxima: numero(json.daily?.temperature_2m_max?.[0]),
         minima: numero(json.daily?.temperature_2m_min?.[0]),
+        humedad: numero(actual.relative_humidity_2m),
+        viento: numero(actual.wind_speed_10m),
+        direccionViento: numero(actual.wind_direction_10m),
         horas,
+    };
+}
+
+/**
+ * Minutos hasta que empiece a llover en la próxima hora, o null (no llueve pronto, o ya llueve).
+ * Cada tramo de Open-Meteo es lo que cae en los 15 minutos anteriores a su hora.
+ * @param {object} json - Respuesta de Open-Meteo.
+ * @param {number|null} lluviaAhora - mm por hora ahora mismo.
+ * @returns {number|null}
+ */
+export function minutosHastaLluvia(json, lluviaAhora) {
+    if (Number.isFinite(lluviaAhora) && lluviaAhora >= CLIMA.LLUVIA_AVISO_MM_HORA)
+        return null;
+    const ahoraMs = Date.parse(`${json?.current?.time}Z`);
+    const tiempos = json?.minutely_15?.time ?? [];
+    const lluvias = json?.minutely_15?.precipitation ?? [];
+    if (!Number.isFinite(ahoraMs))
+        return null;
+    const tramosPorHora = MS_POR_HORA / MS_POR_MINUTO / CLIMA.MINUTOS_POR_TRAMO;
+    for (let i = 0; i < tiempos.length; i++) {
+        const finMin = (Date.parse(`${tiempos[i]}Z`) - ahoraMs) / MS_POR_MINUTO;
+        if (!Number.isFinite(finMin) || finMin <= 0)
+            continue;
+        const inicioMin = Math.max(0, finMin - CLIMA.MINUTOS_POR_TRAMO);
+        if (inicioMin > CLIMA.AVISO_LLUVIA_ANTES_MIN)
+            break;
+        if (Number(lluvias[i]) * tramosPorHora >= CLIMA.LLUVIA_AVISO_MM_HORA)
+            return inicioMin;
+    }
+    return null;
+}
+
+/**
+ * Lo que muestra "Va a llover".
+ * @param {number} minutos - De minutosHastaLluvia.
+ * @returns {{icono: string, tono: string, titulo: string, detalle: string}}
+ */
+export function datosAvisoLluvia(minutos) {
+    const redondeado = Math.round(minutos / 5) * 5;
+    return {
+        icono: 'gota',
+        tono: 'azul',
+        titulo: 'Va a llover',
+        detalle: redondeado < 10 ? 'En unos minutos' : `En unos ${redondeado} min`,
     };
 }
 
@@ -241,7 +353,7 @@ function horaLocal(milisegundos) {
 
 /**
  * Convierte la respuesta de MET Norway en los mismos datos que interpretarPronostico().
- * Diferencias: no trae sensación térmica (null), las horas van en la hora del equipo y la
+ * Diferencias: no trae sensación térmica (null), el viento llega en m/s y se pasa a km/h o mph, las horas van en la hora del equipo y la
  * máxima y la mínima son las de las próximas HORAS_MAXIMA_MINIMA_RESPALDO horas.
  *
  * @param {object} json - Respuesta de `urlPronosticoMet`.
@@ -255,22 +367,25 @@ export function interpretarPronosticoMet(json, unidad = UNIDADES_TEMPERATURA.CEL
         .map(punto => ({
             ms: Date.parse(punto?.time),
             temperatura: punto?.data?.instant?.details?.air_temperature,
+            detalles: punto?.data?.instant?.details ?? {},
             simbolo: punto?.data?.next_1_hours?.summary?.symbol_code
                 ?? punto?.data?.next_6_hours?.summary?.symbol_code,
+            // Solo la de la próxima hora: la de 6 horas no dice cuánto llueve en cada una.
+            lluvia: punto?.data?.next_1_hours?.details?.precipitation_amount,
         }))
         .filter(punto => Number.isFinite(punto.ms) && Number.isFinite(punto.temperatura));
     if (serie.length === 0)
         throw new Error('la respuesta del clima no trae la temperatura actual');
 
-    const aUnidad = unidad === UNIDADES_TEMPERATURA.FAHRENHEIT
-        ? celsius => celsius * 9 / 5 + 32
-        : celsius => celsius;
+    const enFahrenheit = unidad === UNIDADES_TEMPERATURA.FAHRENHEIT;
+    const aUnidad = enFahrenheit ? celsius => celsius * 9 / 5 + 32 : celsius => celsius;
+    const numero = valor => (Number.isFinite(valor) ? valor : null);
 
     // El punto actual es el último que ya empezó (la serie empieza en la hora en curso).
     const indiceActual = Math.max(0, serie.findLastIndex(punto => punto.ms <= ahoraMs));
     const actual = serie[indiceActual];
     const {codigo, esDeDia} = codigoDeSimboloMet(actual.simbolo);
-    const {descripcion, icono} = describirCodigo(codigo, esDeDia);
+    const {descripcion, icono} = describirCodigo(codigoSegunLluvia(codigo, actual.lluvia), esDeDia);
 
     const horas = [{etiqueta: 'Ahora', temperatura: aUnidad(actual.temperatura), icono}];
     for (const punto of serie.slice(indiceActual + 1, indiceActual + CLIMA.HORAS_PRONOSTICO)) {
@@ -278,21 +393,27 @@ export function interpretarPronosticoMet(json, unidad = UNIDADES_TEMPERATURA.CEL
         horas.push({
             etiqueta: horaLocal(punto.ms),
             temperatura: aUnidad(punto.temperatura),
-            icono: describirCodigo(simbolo.codigo, simbolo.esDeDia).icono,
+            icono: describirCodigo(codigoSegunLluvia(simbolo.codigo, punto.lluvia), simbolo.esDeDia).icono,
         });
     }
 
     const limiteMs = actual.ms + CLIMA.HORAS_MAXIMA_MINIMA_RESPALDO * MS_POR_HORA;
     const proximas = serie.slice(indiceActual).filter(punto => punto.ms < limiteMs).map(punto => punto.temperatura);
+    const vientoMs = numero(actual.detalles.wind_speed);
     return {
         temperatura: aUnidad(actual.temperatura),
         sensacion: null,
+        humedad: numero(actual.detalles.relative_humidity),
+        viento: vientoMs === null ? null : vientoMs * (enFahrenheit ? MPH_POR_MS : KMH_POR_MS),
+        direccionViento: numero(actual.detalles.wind_from_direction),
         descripcion,
         icono,
         esDeDia,
         maxima: aUnidad(Math.max(...proximas)),
         minima: aUnidad(Math.min(...proximas)),
         horas,
+        // MET Norway no da la lluvia de 15 en 15 minutos: sin "Va a llover".
+        lluviaEn: null,
     };
 }
 

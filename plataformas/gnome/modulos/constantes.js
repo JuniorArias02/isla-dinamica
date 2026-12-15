@@ -8,14 +8,69 @@
 
 export * from '../nucleo/constantes.js';
 
-/**
- * Modos del sistema que la isla anuncia al cambiar.
- * @enum {string}
- */
-export const MODOS = Object.freeze({
-    NO_MOLESTAR: 'no-molestar',
-    AVION: 'avion',
+/** El widget de música (ui/widgetMusica.js). */
+export const WIDGET_MUSICA = Object.freeze({
+    /** Ancho del widget pequeño (abierto, el de la isla abierta). */
+    ANCHO_PX: 300,
+    /** Separación mínima con los bordes de la pantalla. */
+    MARGEN_PX: 16,
+    /** Con el puntero fuera, cuánto tarda en volver a ser pequeño. */
+    ENCOGER_MS: 4000,
+    /** Fundido al aparecer o esconderse. */
+    FUNDIDO_MS: 220,
 });
+
+// ───────────── Bandeja de archivos (servicios/bandeja.js) ─────────────
+
+/** La ventana que recibe lo soltado cubre la isla y este margen alrededor. */
+export const MARGEN_ZONA_BANDEJA_PX = 14;
+
+/**
+ * El icono que se arrastra sobre la isla (ui/componentes/iconoArrastre.js): la isla lo atrae
+ * hacia su centro (esta fracción del camino) y lo encoge un poco.
+ */
+export const ARRASTRE_ICONO = Object.freeze({
+    ATRACCION: 0.3,
+    ESCALA_ENCIMA: 0.86,
+    /** Lo que tarda en notarse la atracción al entrar (y en soltarse al salir). */
+    DURACION_ATRACCION_MS: 220,
+    /** Altura del arco del vuelo hasta la miniatura (px). */
+    ARCO_VUELO_PX: 26,
+    /** Al soltar, si el icono de GNOME sigue vivo pasado este tiempo, no se aceptó: se cancela. */
+    ESPERA_ACEPTADO_MS: 80,
+    /** Si "En la bandeja" no llega en este tiempo, el icono se desvanece. */
+    ESPERA_DESTINO_MS: 1200,
+    /** Desvanecer el icono (al cancelar o al fundirse con la miniatura). */
+    DURACION_DESVANECER_MS: 140,
+});
+
+/**
+ * El historial del portapapeles lee lo copiado este tiempo después de la última copia (no al
+ * instante): leer justo cuando la app cambia o suelta lo copiado hace fallar a Mutter
+ * (memoria liberada) y cierra la sesión.
+ */
+export const ESPERA_LECTURA_PORTAPAPELES_MS = 400;
+
+/**
+ * GTK avisa "fuera" justo antes de "soltado": la isla espera esto antes de encogerse, por si
+ * lo siguiente es soltar.
+ */
+export const ESPERA_FUERA_BANDEJA_MS = 220;
+
+/** Veces que se relanza el receptor si se cierra solo (luego queda apagado hasta reactivar). */
+export const INTENTOS_RECEPTOR_BANDEJA = 3;
+
+/**
+ * KDE Connect avisa de varios cambios seguidos (llega un celular: su batería, su cobertura...):
+ * se lee una vez, este tiempo después del primero.
+ */
+export const ESPERA_LECTURA_TELEFONO_MS = 300;
+
+/** Letras como mucho de un SMS que se responde desde la isla. */
+export const LARGO_MAXIMO_SMS = 1000;
+
+/** Archivos de imagen más pesados que esto no se usan como su propia miniatura (bytes). */
+export const PESO_MAXIMO_MINIATURA_BANDEJA = 15 * 1024 * 1024;
 
 // ───────────── Color de la portada (estilo Liquid Glass) ─────────────
 
@@ -33,6 +88,7 @@ export const DURACION_ASENTAR_COLOR_MS = 900;
 
 /** Destello: el color nuevo llega este número de veces más intenso y luego se asienta. */
 export const INTENSIDAD_DESTELLO_TINTE = 1.55;
+
 
 // ───────────── Luz que sigue al puntero (estilo Liquid Glass, componentes/luzVidrio.js) ─────────────
 
@@ -54,7 +110,7 @@ export const ALCANCE_LUZ_TARJETA_PX = 130;
 
 // ───────────── Liquid Glass (componentes/vidrio.js) ─────────────
 
-/** Desenfoque de lo que hay detrás del vidrio (px). */
+/** Margen de la copia de lo de detrás (px): el desenfoque más grande de RECETAS_VIDRIO. */
 export const RADIO_DESENFOQUE_VIDRIO = 24;
 
 /** Brillo de lo de detrás (1 = igual; menos = más oscuro, para que el texto blanco se lea). */
@@ -71,17 +127,31 @@ export const RADIO_DIALOGO_EVENTO_PX = 30;
 
 export const BRILLO_VIDRIO_DIALOGO = 0.5;
 
-/** Ancho del canto que refracta la luz como una lente (px). */
-export const REFRACCION_VIDRIO_PX = 10;
+/** Tipos de vidrio (campo `vidrio` de cada estilo en ui/estilos/estilos.js). */
+export const TIPOS_VIDRIO = Object.freeze({
+    /** Liquid Glass: esmerilado, lo de detrás muy desenfocado. */
+    CRISTAL: 'cristal',
+    /** Agua: transparente como el vidrio claro del iPhone; lente, arcoíris y reflejos en el canto. */
+    AGUA: 'agua',
+});
+
+/**
+ * Receta de cada vidrio (componentes/vidrio.js):
+ *   desenfoque  → px de desenfoque de lo de detrás.
+ *   aclarado    → 0 = el brillo de cada sitio (BRILLO_VIDRIO…); 1 = sin oscurecer nada.
+ *   cantoPx     → ancho del canto que refracta como una lente.
+ *   lente       → cuánto curva la imagen en el canto (0,10 = un 10 % hacia dentro).
+ *   arcoiris    → separación de los colores en el canto (0 = nada).
+ *   reflejo     → fuerza de los reflejos de luz del canto (0 = nada).
+ */
+export const RECETAS_VIDRIO = Object.freeze({
+    [TIPOS_VIDRIO.CRISTAL]: Object.freeze({desenfoque: 24, aclarado: 0, cantoPx: 10, lente: 0.10, arcoiris: 0, reflejo: 0}),
+    [TIPOS_VIDRIO.AGUA]: Object.freeze({desenfoque: 2, aclarado: 0.6, cantoPx: 28, lente: 0.16, arcoiris: 0.45, reflejo: 0.6}),
+});
 
 /** Notificaciones críticas (batería agotándose...): más tiempo que las normales. */
 export const TIEMPO_ALERTA_CRITICA_MS = 10000;
 
-/** Tiempo en pantalla de una alerta Bluetooth. */
-export const TIEMPO_ALERTA_BLUETOOTH_MS = 3500;
-
-/** Tiempo en pantalla del aviso de "No molestar" / modo avión. */
-export const TIEMPO_ALERTA_MODO_MS = 2200;
 
 /** Tiempo en pantalla del aviso de captura (con miniatura) y del de grabación terminada. */
 export const TIEMPO_ALERTA_CAPTURA_MS = 3500;
@@ -164,6 +234,15 @@ export const RETARDO_APERTURA_HOVER_MS = 350;
 /** Distancia (en unidades de desplazamiento del touchpad) para considerar un deslizamiento. */
 export const UMBRAL_DESLIZAR_TOUCHPAD = 1.6;
 
+/**
+ * Rueda del ratón (arriba/abajo) sobre la isla abierta: cuánto girar para pasar de página
+ * (1 = un clic de la rueda). Los dos dedos del touchpad no cuentan: arriba/abajo cierran.
+ */
+export const UMBRAL_RUEDA_PAGINA = 1;
+
+/** Cuánto cambia el volumen o el brillo por cada clic de la rueda sobre su barra (0–1). */
+export const PASO_RUEDA_DESLIZADOR = 0.05;
+
 /** Fracción del ancho de página que hay que arrastrar con el ratón para cambiar de página. */
 export const UMBRAL_ARRASTRE_PAGINA = 0.22;
 
@@ -179,6 +258,21 @@ export const UMBRAL_DESLIZAR_CERRAR_TOUCHPAD = 2.2;
  * reales llegó a dejar la isla detenida a mitad de animación.
  */
 export const USAR_RESORTE_FISICO = false;
+
+/**
+ * Con las curvas integradas, cada resorte elige curva por su amortiguación (ya ajustada al
+ * estilo de movimiento del usuario):
+ *   ≥ AMORTIGUACION_SIN_REBOTE        → EASE_OUT_CUBIC (llega y frena, sin pasarse)
+ *   ≥ AMORTIGUACION_REBOTE_FUERTE     → EASE_OUT_BACK (se pasa ~10 % y vuelve)
+ *   por debajo                        → CURVA_REBOTE_FUERTE (se pasa ~20 %: estilo "Con rebote")
+ * La duración sale de la `respuesta` del resorte × el factor de su curva.
+ */
+export const AMORTIGUACION_SIN_REBOTE = 0.8;
+export const AMORTIGUACION_REBOTE_FUERTE = 0.5;
+/** Cúbica de Bézier (x1, y1, x2, y2) del rebote fuerte. */
+export const CURVA_REBOTE_FUERTE = Object.freeze([0.3, 1.9, 0.5, 1]);
+export const FACTOR_DURACION_CON_REBOTE_MS = 1100;
+export const FACTOR_DURACION_SIN_REBOTE_MS = 800;
 
 // ───────────── Cambio de actividad en la cápsula (contraer → círculo → florecer) ─────────────
 
@@ -230,4 +324,19 @@ export const DBUS_RESPUESTAS = Object.freeze({
     RUTA: '/io/github/juniorarias02/IslaDinamica/Respuestas',
     INTERFAZ: 'io.github.juniorarias02.IslaDinamica.Respuestas',
     ERROR: 'io.github.juniorarias02.IslaDinamica.Respuestas.Error',
+});
+
+/**
+ * Brillo de los monitores externos por DDC/CI (con `ddcutil`, modulos/servicios/ddc.js). Se
+ * lee solo al abrir la página de controles: nada de sondeo.
+ */
+export const BRILLO_DDC = Object.freeze({
+    /** Código VCP del brillo en el estándar MCCS. */
+    CODIGO_VCP: '10',
+    /** Si `ddcutil` no termina en este tiempo, se corta (un monitor colgado no frena la isla). */
+    TIEMPO_MAXIMO_MS: 6000,
+    /** Monitores que se leen como mucho. */
+    MAXIMO_MONITORES: 6,
+    /** Dispositivos I2C que se miran como mucho al comprobar el acceso. */
+    MAXIMO_BUSES: 64,
 });

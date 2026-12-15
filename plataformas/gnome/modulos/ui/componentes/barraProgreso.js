@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 JuniorArias02
 
 /**
- * BarraProgreso — tiempo transcurrido, barra y duración de la pista.
+ * BarraProgreso — tiempo transcurrido, barra y lo que falta de la pista ("-2:19").
  *
  * - El relleno avanza con una transición lineal para que se vea continuo
  *   aunque la posición solo se consulte una vez por segundo.
@@ -15,7 +15,7 @@ import Clutter from 'gi://Clutter';
 import GObject from 'gi://GObject';
 import St from 'gi://St';
 
-import {INTERVALO_PROGRESO_MS, DURACION_CAMBIO_COLOR_MS} from '../../constantes.js';
+import {INTERVALO_PROGRESO_MS, DURACION_CAMBIO_COLOR_MS, ESTILOS_BARRA_MUSICA} from '../../constantes.js';
 import {protegido} from '../../registro.js';
 import {animarValor} from '../movimiento.js';
 import {BarraNivel} from './barraNivel.js';
@@ -59,6 +59,7 @@ class BarraProgreso extends St.BoxLayout {
         this._barra = new BarraNivel({
             estiloBarra: 'isla-barra-progreso',
             estiloRelleno: 'isla-relleno-progreso',
+            estiloPerilla: 'isla-perilla-progreso',
             x_expand: true,
             y_align: Clutter.ActorAlign.CENTER,
         });
@@ -73,6 +74,7 @@ class BarraProgreso extends St.BoxLayout {
         this.add_child(this._tiempoTotal);
 
         this._fraccion = 0;
+        this._estiloBarra = null;
         this._color = null;
         this._colorVisible = null;
         this._cambioColor = null;
@@ -104,7 +106,23 @@ class BarraProgreso extends St.BoxLayout {
 
     _pintar(color) {
         this._colorVisible = color;
-        this._barra.relleno.style = color ? `background-color: ${cssRgba(color)};` : null;
+        const estilo = color ? `background-color: ${cssRgba(color)};` : null;
+        this._barra.relleno.style = estilo;
+        this._barra.perilla?.set_style(estilo);
+    }
+
+    /**
+     * Cómo se ve la barra (ajuste "Barra de la canción"): clase `barra-<estilo>` en la zona.
+     * @param {string} estilo - Uno de ESTILOS_BARRA_MUSICA.
+     */
+    establecerEstiloBarra(estilo) {
+        if (estilo === this._estiloBarra)
+            return;
+        if (this._estiloBarra)
+            this._zona.remove_style_class_name(`barra-${this._estiloBarra}`);
+        this._estiloBarra = estilo;
+        this._zona.add_style_class_name(`barra-${estilo}`);
+        this._barra.mostrarPerilla(estilo === ESTILOS_BARRA_MUSICA.PERILLA);
     }
 
     /**
@@ -126,7 +144,7 @@ class BarraProgreso extends St.BoxLayout {
      */
     reiniciar(duracionUs) {
         this._duracionUs = duracionUs;
-        this._tiempoTotal.text = formatearTiempo(duracionUs);
+        this._tiempoTotal.text = `-${formatearTiempo(duracionUs)}`;
         this._tiempoActual.text = formatearTiempo(0);
         this._fraccion = 0;
         this._dibujar(false);
@@ -145,6 +163,7 @@ class BarraProgreso extends St.BoxLayout {
         const salto = nueva < this._fraccion || nueva - this._fraccion > 0.05;
         this._fraccion = nueva;
         this._tiempoActual.text = formatearTiempo(posicionUs);
+        this._tiempoTotal.text = `-${formatearTiempo(this._duracionUs - posicionUs)}`;
         this._dibujar(conAnimacion && !salto);
     }
 

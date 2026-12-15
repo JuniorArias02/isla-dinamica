@@ -17,6 +17,9 @@
  * animaciones pueden congelarse.
  *
  * `fraccion` es una propiedad GObject: se anima con animarPropiedad().
+ *
+ * Con `estiloPerilla`, la barra lleva además un punto en el borde del relleno (oculto hasta
+ * `mostrarPerilla(true)`), centrado en la barra; puede sobresalir de ella.
  */
 
 import GObject from 'gi://GObject';
@@ -36,13 +39,31 @@ export const BarraNivel = GObject.registerClass({
      * @param {object} opciones
      * @param {string} opciones.estiloBarra - Clase CSS del fondo de la barra.
      * @param {string} opciones.estiloRelleno - Clase CSS del relleno.
+     * @param {string} [opciones.estiloPerilla] - Clase CSS del punto (sin ella, no hay punto).
+     * @param {boolean} [opciones.rellenoDesdeCirculo=false] - En 0 el relleno es un círculo, no nada.
      * @param {object} [opciones.parametros] - Más propiedades de St.Widget (x_expand, y_align...).
      */
-    _init({estiloBarra, estiloRelleno, ...parametros}) {
+    _init({estiloBarra, estiloRelleno, estiloPerilla = null, rellenoDesdeCirculo = false, ...parametros}) {
         super._init({style_class: estiloBarra, ...parametros});
         this._fraccion = 0;
+        // El relleno nunca es más angosto que alto: en 0 es un círculo (bajo el icono del deslizador).
+        this._rellenoDesdeCirculo = rellenoDesdeCirculo;
         this._relleno = new St.Widget({style_class: estiloRelleno});
         this.add_child(this._relleno);
+        this._perilla = estiloPerilla ? new St.Widget({style_class: estiloPerilla, visible: false}) : null;
+        if (this._perilla)
+            this.add_child(this._perilla);
+    }
+
+    /**
+     * Muestra u oculta el punto (si la barra lo tiene).
+     * @param {boolean} visible
+     */
+    mostrarPerilla(visible) {
+        if (this._perilla && this._perilla.visible !== visible) {
+            this._perilla.visible = visible;
+            this.queue_relayout();
+        }
     }
 
     /** @returns {number} Fracción rellena (0–1). */
@@ -57,6 +78,11 @@ export const BarraNivel = GObject.registerClass({
         this._fraccion = limitado;
         this.notify('fraccion');
         this.queue_relayout();
+    }
+
+    /** @returns {St.Widget|null} El punto (si la barra lo tiene), para darle color. */
+    get perilla() {
+        return this._perilla;
     }
 
     /** El relleno, para añadirle o quitarle clases CSS (ej. "amplificado"). */
@@ -83,7 +109,20 @@ export const BarraNivel = GObject.registerClass({
         this.set_allocation(caja);
         const contenido = this.get_theme_node().get_content_box(caja);
         const relleno = contenido.copy();
-        relleno.x2 = relleno.x1 + Math.round(contenido.get_width() * this._fraccion);
+        const anchoTotal = contenido.get_width();
+        const minimo = this._rellenoDesdeCirculo ? Math.min(anchoTotal, contenido.get_height()) : 0;
+        relleno.x2 = relleno.x1 + Math.round(minimo + (anchoTotal - minimo) * this._fraccion);
         this._relleno.allocate(relleno);
+
+        if (this._perilla?.visible) {
+            const [, ancho] = this._perilla.get_preferred_width(-1);
+            const [, alto] = this._perilla.get_preferred_height(-1);
+            const perilla = contenido.copy();
+            perilla.x1 = Math.round(relleno.x2 - ancho / 2);
+            perilla.x2 = perilla.x1 + ancho;
+            perilla.y1 = Math.round((contenido.y1 + contenido.y2 - alto) / 2);
+            perilla.y2 = perilla.y1 + alto;
+            this._perilla.allocate(perilla);
+        }
     }
 });

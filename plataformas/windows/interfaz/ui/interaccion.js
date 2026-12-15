@@ -13,6 +13,9 @@
 import {BLOQUEO_DESLIZAR_MS, UMBRAL_ARRASTRE_CERRAR_PX, UMBRAL_ARRASTRE_VISTA_PX, UMBRAL_RUEDA_PX} from '../logica/constantes.js';
 import {protegido} from '../nucleo/registro.js';
 
+/** Qué página da cada flecha. */
+const PASOS_FLECHA = Object.freeze({ArrowLeft: -1, ArrowRight: 1});
+
 export class GestorInteraccion {
     /**
      * @param {object} elementos
@@ -28,6 +31,7 @@ export class GestorInteraccion {
      * @param {Function} intenciones.entrar - El puntero entra en la isla.
      * @param {Function} intenciones.salir - El puntero sale de la isla.
      * @param {Function} intenciones.escape - Tecla Esc.
+     * @param {Function} intenciones.flecha - Flecha ← o →: recibe -1 o +1 (no al escribir en un campo).
      */
     constructor({zona, forma, burbuja}, intenciones) {
         this._intenciones = intenciones;
@@ -59,8 +63,16 @@ export class GestorInteraccion {
             this._arrastre = null;
         });
         escuchar(window, 'keydown', 'teclado', evento => {
-            if (evento.key === 'Escape')
+            if (evento.key === 'Escape') {
                 intenciones.escape();
+                return;
+            }
+            const paso = PASOS_FLECHA[evento.key];
+            // En un campo de texto (las notas), las flechas mueven el cursor.
+            if (paso && !evento.target?.closest?.('input, textarea')) {
+                evento.preventDefault();
+                intenciones.flecha(paso);
+            }
         });
     }
 

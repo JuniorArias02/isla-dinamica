@@ -1,0 +1,60 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-FileCopyrightText: 2026 JuniorArias02 */
+
+/*
+ * Estilo Agua (ver ui/estilos/estilos.js): el vidrio transparente del iPhone.
+ *
+ * Agua pone dos clases en la raíz: `isla-estilo-cristal` (usa todas las reglas de cristal.css)
+ * e `isla-estilo-agua` (esta hoja cambia lo suyo). En Ubuntu el vidrio curva y desenfoca lo de
+ * detrás; en Windows la ventana no puede (ver estilos.js), así que aquí el agua es:
+ *   - casi sin velo: el fondo se ve tal cual, con una sombra suave abajo para leer el texto;
+ *   - un canto con un leve arcoíris (rosado a un lado, celeste al otro) y un reflejo arriba;
+ *   - botones y cajas como gotas de vidrio claro;
+ *   - más sombra en el texto.
+ */
+
+.isla-estilo-agua .isla-forma,
+.isla-estilo-agua .isla-burbuja {
+    background:
+        radial-gradient(90% 55% at 25% 0%, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 60%),
+        linear-gradient(180deg, var(--isla-tinte-arriba), var(--isla-tinte-abajo)),
+        linear-gradient(180deg, rgba(0, 0, 0, 0.06), rgba(0, 0, 0, 0.22));
+    box-shadow:
+        inset 0 1.5px 1px rgba(255, 255, 255, 0.75),
+        inset 0 0 0 1px rgba(255, 255, 255, 0.45),
+        inset 2px 0 3px rgba(255, 140, 210, 0.30),
+        inset -2px 0 3px rgba(110, 200, 255, 0.34),
+        inset 0 -2px 3px rgba(255, 255, 255, 0.18),
+        0 6px 18px rgba(0, 0, 0, 0.18);
+}
+
+/* El fondo se ve casi tal cual: el texto lleva una sombra más marcada para leerse siempre. */
+.isla-estilo-agua .isla-capa,
+.isla-estilo-agua .isla-widget,
+.isla-estilo-agua .isla-menu-opcion {
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.75);
+}
+
+/* Botones: gotas de vidrio claro. */
+.isla-estilo-agua .isla-boton-control,
+.isla-estilo-agua .isla-boton-claro,
+.isla-estilo-agua .isla-fila-notificacion,
+.isla-estilo-agua .isla-tarjeta {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.06));
+    box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.32);
+}
+
+.isla-estilo-agua .isla-boton-control:hover,
+.isla-estilo-agua .isla-boton-claro:hover,
+.isla-estilo-agua .isla-fila-notificacion:hover {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.36), rgba(255, 255, 255, 0.12));
+}
+
+/* Los textos tenues, más claros (el fondo se ve detrás). */
+.isla-estilo-agua .isla-cabecera-fecha {
+    color: rgba(255, 255, 255, 0.92);
+}
+
+.isla-estilo-agua .isla-cabecera-hora {
+    color: rgba(255, 255, 255, 0.80);
+}

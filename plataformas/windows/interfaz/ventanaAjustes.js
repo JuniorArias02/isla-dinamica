@@ -7,11 +7,13 @@
  *
  *   PanelAjustes (ui) ──guarda──▶ logica/ajustes.js ──avisa──▶ la isla (AjustesCompartidos)
  *        ├── buscarLugares ──▶ servicios/clima.js (búsqueda en Open-Meteo)
- *        └── abrirCarpetaComplemento ──▶ servicios/respuestas.js
+ *        ├── abrirCarpetaComplemento ──▶ servicios/respuestas.js
+ *        └── establecerAtajo ──▶ servicios/atajo.js (lo registra en Windows al cambiarlo)
  */
 
 import {fijarDestinoRegistro, registrarError, registrarInfo} from './nucleo/registro.js';
 import {AjustesCompartidos} from './servicios/ajustesCompartidos.js';
+import {ServicioAtajo} from './servicios/atajo.js';
 import {buscarLugares} from './servicios/clima.js';
 import {abrirCarpetaComplemento} from './servicios/respuestas.js';
 import {crearDestinoRegistro} from './servicios/plataforma.js';
@@ -25,7 +27,8 @@ async function iniciar() {
     registrarInfo('Ventana de Ajustes abierta.');
 
     await new AjustesCompartidos().iniciar();
-    const panel = new PanelAjustes({buscarLugares, abrirCarpetaComplemento});
+    const atajo = new ServicioAtajo();
+    const panel = new PanelAjustes({buscarLugares, abrirCarpetaComplemento, establecerAtajo: (texto, cual) => atajo.establecer(texto, cual)});
     document.getElementById('raiz-ajustes').append(panel.elemento);
 }
 

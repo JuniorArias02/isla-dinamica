@@ -19,6 +19,7 @@
  */
 
 import {MODOS_RUIDO} from '../../constantes.js';
+import {PIEZA_DESCONECTADA} from '../../../nucleo/dominio/airpods.js';
 
 export {MODOS_RUIDO};
 
@@ -96,7 +97,8 @@ export function aHex(bytes) {
  * @param {Uint8Array} bytes
  * @returns {object} Uno de:
  *   {tipo: 'bateria', componentes: {izquierdo?, derecho?, estuche?, unico?}}
- *       cada componente = {nivel: 0–100, cargando: bool}
+ *       cada componente = {nivel: 0–100, cargando: bool}, o PIEZA_DESCONECTADA si avisó que
+ *       no está (apagado, sin batería…); se junta con lo anterior con combinarBaterias()
  *   {tipo: 'modoRuido', modo}
  *   {tipo: 'oido', primario, secundario}  (valores de POSICIONES)
  *   {tipo: 'desconocido', operacion}
@@ -135,9 +137,12 @@ function interpretarBateria(bytes) {
         const nombre = COMPONENTES[bytes[inicio]];
         const nivel = bytes[inicio + 2];
         const estado = bytes[inicio + 3];
-        if (!nombre || estado === ESTADO_DESCONECTADO || nivel > 100)
+        if (!nombre)
             continue;
-        componentes[nombre] = {nivel, cargando: estado === ESTADO_CARGANDO};
+        if (estado === ESTADO_DESCONECTADO)
+            componentes[nombre] = PIEZA_DESCONECTADA;
+        else if (nivel <= 100)
+            componentes[nombre] = {nivel, cargando: estado === ESTADO_CARGANDO};
     }
     return {tipo: 'bateria', componentes};
 }

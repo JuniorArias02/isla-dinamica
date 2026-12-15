@@ -7,6 +7,7 @@
  *   [⏱]  Temporizador                        [ Listo ]
  *        ¡Tiempo cumplido! · 5 min
  *
+ * En el modo enfoque dice "Modo enfoque" y si toca descansar o si el descanso terminó.
  * El icono se sacude como una alarma. Tocar la isla (o deslizarla) la descarta.
  */
 
@@ -18,6 +19,7 @@ import {icono, ICONOS} from '../iconos.js';
 import {aparecerConRebote, deslizarEntrada} from '../animaciones.js';
 import {animar} from '../movimiento.js';
 import {formatearDuracionMin} from '../../../nucleo/presentacion/formato.js';
+import {ESTADOS_TEMPORIZADOR, FASES_ENFOQUE} from '../../constantes.js';
 
 /** Sacudida de la alarma: ángulo y número de vaivenes. */
 const ANGULO_SACUDIDA = 14;
@@ -40,7 +42,8 @@ class AlertaTemporizador extends St.BoxLayout {
             y_align: Clutter.ActorAlign.CENTER,
             x_expand: true,
         });
-        this._textos.add_child(new St.Label({text: 'Temporizador', style_class: 'isla-alerta-titulo'}));
+        this._titulo = new St.Label({text: 'Temporizador', style_class: 'isla-alerta-titulo'});
+        this._textos.add_child(this._titulo);
         this._detalle = new St.Label({style_class: 'isla-temporizador-alerta-detalle'});
         this._textos.add_child(this._detalle);
 
@@ -58,9 +61,18 @@ class AlertaTemporizador extends St.BoxLayout {
         this.connect('destroy', () => this._icono.remove_all_transitions());
     }
 
-    /** @param {object} datos - {totalMs} */
+    /** @param {object} datos - Resumen del temporizador: {estado, totalMs, fase, ronda}. */
     actualizar(datos) {
         const minutos = Math.round((datos.totalMs ?? 0) / 60000);
+        this._titulo.text = datos.fase ? 'Modo enfoque' : 'Temporizador';
+        if (datos.fase === FASES_ENFOQUE.DESCANSO && datos.estado === ESTADOS_TEMPORIZADOR.CORRIENDO) {
+            this._detalle.text = `Ronda ${datos.ronda} lista · descansa ${formatearDuracionMin(minutos)}`;
+            return;
+        }
+        if (datos.fase === FASES_ENFOQUE.DESCANSO) {
+            this._detalle.text = 'Descanso terminado · ¿otra ronda?';
+            return;
+        }
         this._detalle.text = minutos > 0
             ? `¡Tiempo cumplido! · ${formatearDuracionMin(minutos)}`
             : '¡Tiempo cumplido!';

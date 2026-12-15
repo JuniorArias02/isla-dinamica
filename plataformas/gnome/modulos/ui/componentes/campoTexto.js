@@ -2,7 +2,8 @@
 // SPDX-FileCopyrightText: 2026 JuniorArias02
 
 /**
- * CampoTexto — una línea de texto editable con el aspecto de la isla (Capa 1).
+ * CampoTexto — texto editable con el aspecto de la isla (Capa 1). Una línea, o varias que
+ * crecen hacia abajo si el texto no cabe (`multilinea`; Enter sigue activando).
  *
  * No es un St.Entry a propósito: muchos temas de GNOME (p. ej. Graphite) le ponen a
  * StEntry su borde y color de foco con `!important`, y eso no se puede anular sin
@@ -20,6 +21,7 @@
 
 import Clutter from 'gi://Clutter';
 import GObject from 'gi://GObject';
+import Pango from 'gi://Pango';
 import St from 'gi://St';
 
 import {protegido} from '../../registro.js';
@@ -32,14 +34,21 @@ class CampoTexto extends St.Widget {
      * @param {number} opciones.largoMaximo - Letras como máximo.
      * @param {Function} [opciones.alActivar] - Al pulsar Enter.
      * @param {Function} [opciones.alCambiar] - Al cambiar el texto.
+     * @param {boolean} [opciones.multilinea=false] - El texto largo baja a la línea siguiente.
      */
-    _init({pista, largoMaximo, alActivar = null, alCambiar = null}) {
+    _init({pista, largoMaximo, alActivar = null, alCambiar = null, multilinea = false}) {
         super._init({
             style_class: 'isla-campo',
             layout_manager: new Clutter.BinLayout(),
             x_expand: true,
         });
-        this._pista = new St.Label({text: pista, style_class: 'isla-campo-pista', y_align: Clutter.ActorAlign.CENTER});
+        // La pista empieza donde está el cursor (a la izquierda).
+        this._pista = new St.Label({
+            text: pista,
+            style_class: 'isla-campo-pista',
+            x_align: Clutter.ActorAlign.START,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
         this._etiqueta = new St.Label({
             style_class: 'isla-campo-texto',
             x_expand: true,
@@ -54,10 +63,15 @@ class CampoTexto extends St.Widget {
         this.texto.set({
             editable: true,
             activatable: true,
-            single_line_mode: true,
+            single_line_mode: !multilinea,
             reactive: true,
             max_length: largoMaximo,
         });
+        if (multilinea) {
+            this.texto.set({line_wrap: true, line_wrap_mode: Pango.WrapMode.WORD_CHAR, ellipsize: Pango.EllipsizeMode.NONE});
+            this._pista.y_align = Clutter.ActorAlign.START;
+            this._etiqueta.y_align = Clutter.ActorAlign.START;
+        }
 
         this.texto.connect('activate', protegido('campo: Enter', () => alActivar?.()));
         this.texto.connect('text-changed', protegido('campo: texto', () => {
@@ -74,6 +88,18 @@ class CampoTexto extends St.Widget {
     /** @returns {string} */
     get valor() {
         return this.texto.text;
+    }
+
+    /**
+     * @param {string} texto
+     */
+    set valor(texto) {
+        this.texto.text = texto;
+    }
+
+    /** @param {string} texto - La pista que se ve con el campo vacío. */
+    set pista(texto) {
+        this._pista.text = texto;
     }
 
     /** Lleva el teclado a este campo. */

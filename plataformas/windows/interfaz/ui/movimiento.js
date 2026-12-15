@@ -18,7 +18,7 @@
 
 import {AJUSTES, ajuste} from '../logica/ajustes.js';
 import {PUNTOS_CURVA_RESORTE} from '../logica/constantes.js';
-import {muestrasResorte} from '../nucleo/presentacion/resortes.js';
+import {ajustarResorte, muestrasResorte} from '../nucleo/presentacion/resortes.js';
 import {registrarError} from '../nucleo/registro.js';
 
 /** @type {WeakMap<Element, Map<string, Animation>>} Animaciones en curso por elemento y propiedad. */
@@ -121,7 +121,9 @@ export function animar(elemento, propiedades, {duracion = 250, curva = 'cubic-be
  * @returns {Promise<boolean>}
  */
 export function animarConResorte(elemento, propiedades, {resorte, retraso = 0}) {
-    const {curva, duracionMs} = curvaResorte(resorte);
+    // El estilo de movimiento y la velocidad que eligió el usuario (como en Ubuntu).
+    const delUsuario = ajustarResorte(resorte, ajuste(AJUSTES.MOVIMIENTO_ISLA), ajuste(AJUSTES.VELOCIDAD_MOVIMIENTO));
+    const {curva, duracionMs} = curvaResorte(delUsuario);
     return animar(elemento, propiedades, {duracion: duracionMs, curva, retraso});
 }
 
@@ -134,15 +136,18 @@ export function animarConResorte(elemento, propiedades, {resorte, retraso = 0}) 
  * @param {object} opciones
  * @param {number} opciones.duracion - Milisegundos de una ida.
  * @param {number} [opciones.retraso=0]
+ * @param {boolean} [opciones.vaiven=true] - Ida y vuelta (un latido); sin él, siempre hacia
+ *   delante a ritmo constante (un giro).
  * @returns {Animation|null}
  */
-export function animarSinFin(elemento, fotogramas, {duracion, retraso = 0}) {
+export function animarSinFin(elemento, fotogramas, {duracion, retraso = 0, vaiven = true}) {
     if (!elemento || !animacionesActivas())
         return null;
     detenerTodo(elemento);
     try {
         const animacion = elemento.animate(fotogramas, {
-            duration: duracion, delay: retraso, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out',
+            duration: duracion, delay: retraso, iterations: Infinity,
+            direction: vaiven ? 'alternate' : 'normal', easing: vaiven ? 'ease-in-out' : 'linear',
         });
         const mapa = enCurso.get(elemento) ?? new Map();
         enCurso.set(elemento, mapa);

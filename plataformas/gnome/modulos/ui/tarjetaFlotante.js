@@ -53,7 +53,7 @@ const PROPIEDADES_GEOMETRIA = ['x', 'y', 'width', 'height'];
 const RETRASO_CIERRE_ALTO_MS = 50;
 const RETRASO_CIERRE_ANCHO_MS = 90;
 
-/** Margen extra antes de que el seguro de cierre actúe. */
+/** Margen extra antes de que actúen los seguros de apertura y de cierre. */
 const MARGEN_SEGURO_CIERRE_MS = 200;
 
 export const TarjetaFlotante = GObject.registerClass(
@@ -77,6 +77,7 @@ class TarjetaFlotante extends St.Widget {
         this._contenido = null;
         this._cerrando = false;
         this._idSeguroCierre = 0;
+        this._idSeguroApertura = 0;
 
         // Liquid Glass: vidrio de verdad (lo de detrás, desenfocado; ventanas incluidas) y
         // encima su tinte: borde de luz, brillo especular y la luz que entra por arriba.
@@ -114,21 +115,18 @@ class TarjetaFlotante extends St.Widget {
     }
 
     /**
-     * Liquid Glass: muestra (o quita) el vidrio de verdad detrás del contenido.
-     * @param {boolean} activo
+     * Lo que el estilo elegido pide a la tarjeta (lo llama GestorEstilos): el vidrio de
+     * verdad detrás del contenido, la luz del canto que sigue al puntero y la fuerza del tinte.
+     * @param {import('./estilos/estilos.js').DefinicionEstilo} definicion
      */
-    establecerVidrio(activo) {
-        this._vidrio.visible = activo;
-    }
-
-    /**
-     * Liquid Glass: la luz del canto que sigue al puntero.
-     * @param {boolean} activa
-     */
-    establecerLuz(activa) {
-        this._luz.visible = activa;
-        if (!activa)
+    establecerEstilo({vidrio, luzQueSigue, tinte}) {
+        this._vidrio.visible = Boolean(vidrio);
+        if (vidrio)
+            this._vidrio.establecerTipo(vidrio);
+        this._luz.visible = luzQueSigue;
+        if (!luzQueSigue)
             this._luz.apagar();
+        this._tinte.establecerOpacidades(tinte);
     }
 
     /**
@@ -170,14 +168,7 @@ class TarjetaFlotante extends St.Widget {
             entrarConDesenfoque(contenido); // se estaba yendo: vuelve
         contenido.width = ancho;
 
-        const [, alto] = contenido.get_preferred_height(ancho);
-        const ancla = this._obtenerAncla();
-        const destino = {
-            x: this._limitarX(ancla.x + ancla.ancho / 2 - ancho / 2, ancho),
-            y: ancla.y,
-            width: ancho,
-            height: alto,
-        };
+        const destino = this._destino(ancho);
 
         if (this._estaEn(destino))
             return;
@@ -186,6 +177,59 @@ class TarjetaFlotante extends St.Widget {
         // `x` va con el ancho para que la isla crezca desde su centro.
         animarConResorte(this, {x: destino.x, width: destino.width}, {resorte: RESORTES.APERTURA_ANCHO});
         animarConResorte(this, {y: destino.y, height: destino.height}, {resorte: RESORTES.APERTURA_ALTO});
+        this._programarSeguroApertura();
+    }
+
+    /**
+     * Dónde y de qué tamaño va la tarjeta abierta con su contenido actual.
+     * @param {number} ancho
+     * @returns {{x: number, y: number, width: number, height: number}}
+     */
+    _destino(ancho) {
+        const [, alto] = this._contenido.get_preferred_height(ancho);
+        const ancla = this._obtenerAncla();
+        return {
+            x: this._limitarX(ancla.x + ancla.ancho / 2 - ancho / 2, ancho),
+            y: ancla.y,
+            width: ancho,
+            height: alto,
+        };
+    }
+
+    /**
+     * Seguro: si la animación de abrir (o de cambiar de tamaño) no termina, la isla salta a su
+     * tamaño. Pasa cuando algo de la pantalla queda sin sitio un fotograma (un actor con NaN):
+     * Clutter deja de avanzar las animaciones y la isla quedaba cortada a medio crecer.
+     */
+    _programarSeguroApertura() {
+        this._cancelarSeguroApertura();
+        const espera = Math.max(duracionResorte(RESORTES.APERTURA_ANCHO), duracionResorte(RESORTES.APERTURA_ALTO)) +
+            MARGEN_SEGURO_CIERRE_MS;
+        // Temporizador de una sola vez (se cancela al volver a cambiar de tamaño o al cerrar).
+        this._idSeguroApertura = GLib.timeout_add(GLib.PRIORITY_DEFAULT, espera, protegido('tarjeta: seguro de apertura', () => {
+            this._idSeguroApertura = 0;
+            if (this._cerrando || !this.visible || !this._contenido)
+                return GLib.SOURCE_REMOVE;
+            // Con el contenido de ahora (la página pudo cambiar mientras tanto).
+            const destino = this._destino(this._contenido.width);
+            if (this._estaEn(destino))
+                return GLib.SOURCE_REMOVE;
+            const congeladas = PROPIEDADES_GEOMETRIA.filter(p => this.get_transition(p));
+            registrarAviso(`La animación de apertura no terminó en ${espera} ms ` +
+                `(transiciones=${congeladas.join(',') || 'ninguna'}); la isla salta a su tamaño.`);
+            for (const propiedad of PROPIEDADES_GEOMETRIA)
+                this.remove_transition(propiedad);
+            this.set_position(destino.x, destino.y);
+            this.set_size(destino.width, destino.height);
+            return GLib.SOURCE_REMOVE;
+        }, GLib.SOURCE_REMOVE));
+    }
+
+    _cancelarSeguroApertura() {
+        if (this._idSeguroApertura) {
+            GLib.source_remove(this._idSeguroApertura);
+            this._idSeguroApertura = 0;
+        }
     }
 
     /**
@@ -208,6 +252,7 @@ class TarjetaFlotante extends St.Widget {
         if (!this.visible || this._cerrando)
             return;
         this._cerrando = true;
+        this._cancelarSeguroApertura();
 
         if (this._contenido)
             salirConDesenfoque(this._contenido);
@@ -255,6 +300,7 @@ class TarjetaFlotante extends St.Widget {
     recolocar() {
         if (!this.visible)
             return;
+        this._cancelarSeguroApertura();
         if (this._cerrando) {
             this._terminarCierre();
             return;
@@ -294,6 +340,7 @@ class TarjetaFlotante extends St.Widget {
     /** Saca el contenido sin destruirlo y destruye la tarjeta. */
     destruir() {
         this._cancelarSeguroCierre();
+        this._cancelarSeguroApertura();
         this.remove_all_transitions();
         for (const hijo of this._lienzo.get_children()) {
             restablecerContenido(hijo);

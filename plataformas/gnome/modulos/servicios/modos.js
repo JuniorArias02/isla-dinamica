@@ -84,6 +84,16 @@ export class MonitorModos {
         this._notificaciones?.set_boolean('show-banners', !activo);
     }
 
+    /**
+     * Activa o desactiva el modo avión (desde el centro de control de la isla).
+     * @param {boolean} activo
+     */
+    establecerAvion(activo) {
+        // Servicio org.gnome.SettingsDaemon.Rfkill · propiedad AirplaneMode (Set).
+        if (this._rfkill)
+            this._rfkill.AirplaneMode = activo;
+    }
+
     destruir() {
         this._cancelable.cancel();
         this._notificaciones?.disconnectObject(this);

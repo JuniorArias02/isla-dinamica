@@ -15,12 +15,32 @@
  *   messageTray._showNotification    muestra el banner de una notificación: la isla lo reemplaza
  *   messageTray._notificationQueue   y lee la cola (servicios/notificaciones/capturador.js)
  *   messageTray._updateState         vuelve a revisar la cola de notificaciones
+ *   MetaDnDActor (tipo interno)      el icono que Mutter dibuja al arrastrar: queda debajo de
+ *                                    la isla, así que la isla lo copia encima (ui/componentes/iconoArrastre.js)
  *
  * Si hiciera falta distinguir versiones de GNOME, se hace aquí (comprobando qué existe, no el
  * número de versión), nunca en el resto del código.
  */
 
+import GObject from 'gi://GObject';
+
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+
+/**
+ * El icono que Mutter dibuja bajo el puntero mientras se arrastra algo (MetaDnDActor, en su
+ * grupo de "feedback", que GNOME pone dentro de uiGroup, por debajo de la isla).
+ * @returns {Clutter.Actor|null}
+ */
+export function iconoDeArrastre() {
+    for (const grupo of Main.layoutManager.uiGroup.get_children()) {
+        if (GObject.type_name(grupo.constructor.$gtype) !== 'MetaWindowGroup')
+            continue;
+        const icono = grupo.get_children().find(hijo => GObject.type_name(hijo.constructor.$gtype) === 'MetaDnDActor');
+        if (icono)
+            return icono;
+    }
+    return null;
+}
 
 /** @returns {object|null} La fuente de eventos del calendario del panel (Calendar.DBusEventSource). */
 export function fuenteDeEventosDelPanel() {

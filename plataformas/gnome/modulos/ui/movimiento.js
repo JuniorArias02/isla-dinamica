@@ -11,9 +11,11 @@
  *     escritorio sigue como el usuario lo tenga.
  *
  *  2. Resortes: la forma se pasa un poco del destino, rebota y se asienta (como iOS).
+ *     Cada resorte se ajusta antes al estilo de movimiento y a la velocidad que eligió el
+ *     usuario (ajustarResorte, en el núcleo).
  *     Con USAR_RESORTE_FISICO=true se usa la ecuación real de un resorte amortiguado;
  *     con false (por defecto) se usa la curva integrada de GNOME más parecida
- *     (EASE_OUT_BACK si el resorte rebota, EASE_OUT_CUBIC si es firme).
+ *     (ver AMORTIGUACION_SIN_REBOTE en constantes.js).
  *
  *  3. Desenfoque de contenido: el contenido entra y sale desenfocado + transparente
  *     + escalado, como en la Dynamic Island. El efecto existe solo durante la
@@ -23,10 +25,16 @@
  */
 
 import Clutter from 'gi://Clutter';
+import Graphene from 'gi://Graphene';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 
 import {
+    AMORTIGUACION_REBOTE_FUERTE,
+    AMORTIGUACION_SIN_REBOTE,
+    CURVA_REBOTE_FUERTE,
+    FACTOR_DURACION_CON_REBOTE_MS,
+    FACTOR_DURACION_SIN_REBOTE_MS,
     USAR_RESORTE_FISICO,
     USAR_DESENFOQUE,
     DESENFOQUE_CONTENIDO_PX,
@@ -34,7 +42,7 @@ import {
     DURACION_CONTENIDO_SALIDA_MS,
 } from '../constantes.js';
 import {registrarAviso} from '../registro.js';
-import {duracionResorte as duracionFisica, posicionResorte} from '../../nucleo/presentacion/resortes.js';
+import {ajustarResorte, duracionResorte as duracionFisica, posicionResorte} from '../../nucleo/presentacion/resortes.js';
 import {ajuste, AJUSTES} from '../ajustes.js';
 
 /** @returns {boolean} Si la isla debe animar aunque GNOME tenga las animaciones apagadas. */
@@ -43,6 +51,63 @@ function animacionObligatoria() {
 }
 
 const NOMBRE_EFECTO_DESENFOQUE = 'isla-desenfoque';
+
+/**
+ * El resorte según el estilo de movimiento y la velocidad que eligió el usuario.
+ * @param {{respuesta: number, amortiguacion: number}} resorte - De RESORTES.
+ * @returns {{respuesta: number, amortiguacion: number}}
+ */
+function resorteDelUsuario(resorte) {
+    return ajustarResorte(resorte, ajuste(AJUSTES.MOVIMIENTO_ISLA), ajuste(AJUSTES.VELOCIDAD_MOVIMIENTO));
+}
+
+/**
+ * La curva integrada de GNOME que imita a un resorte (ya ajustado).
+ * @param {{respuesta: number, amortiguacion: number}} resorte
+ * @returns {{duracion: number, modo: Clutter.AnimationMode, bezier: boolean}} Con `bezier`, la
+ *   animación se crea lineal y luego se le pone CURVA_REBOTE_FUERTE (ponerCurva).
+ */
+function curvaDe(resorte) {
+    if (resorte.amortiguacion >= AMORTIGUACION_SIN_REBOTE) {
+        return {
+            duracion: Math.round(resorte.respuesta * FACTOR_DURACION_SIN_REBOTE_MS),
+            modo: Clutter.AnimationMode.EASE_OUT_CUBIC,
+            bezier: false,
+        };
+    }
+    const bezier = resorte.amortiguacion < AMORTIGUACION_REBOTE_FUERTE;
+    return {
+        duracion: Math.round(resorte.respuesta * FACTOR_DURACION_CON_REBOTE_MS),
+        modo: bezier ? Clutter.AnimationMode.LINEAR : Clutter.AnimationMode.EASE_OUT_BACK,
+        bezier,
+    };
+}
+
+/**
+ * Cambia la curva de las transiciones recién creadas por CURVA_REBOTE_FUERTE (la calcula
+ * Clutter, en C: no corre JavaScript en cada fotograma).
+ * @param {Clutter.Actor} actor
+ * @param {string[]} nombres - Propiedades animadas.
+ */
+function ponerCurvaReboteFuerte(actor, nombres) {
+    const [x1, y1, x2, y2] = CURVA_REBOTE_FUERTE;
+    const control1 = new Graphene.Point({x: x1, y: y1});
+    const control2 = new Graphene.Point({x: x2, y: y2});
+    for (const nombre of nombres) {
+        const transicion = actor.get_transition(nombre.replaceAll('_', '-'));
+        if (!transicion)
+            continue;
+        try {
+            transicion.set_cubic_bezier_progress(control1, control2);
+        } catch (error) {
+            transicion.set_progress_mode(Clutter.AnimationMode.EASE_OUT_BACK);
+            if (!avisoResorteMostrado) {
+                avisoResorteMostrado = true;
+                registrarAviso(`Curva de rebote fuerte no disponible, se usa EASE_OUT_BACK: ${error.message}`);
+            }
+        }
+    }
+}
 
 let avisoResorteMostrado = false;
 
@@ -101,14 +166,42 @@ export function animarValor(actor, {duracion, alCambiar, modo = Clutter.Animatio
 // ───────────────────────── Resortes ─────────────────────────
 
 /**
+ * Como animarValor(), pero el avance sigue un resorte físico: puede pasarse de 1 y volver
+ * (rebote). Para lo que se calcula fotograma a fotograma (ej. un vuelo hacia algo que se mueve).
+ *
+ * @param {Clutter.Actor} actor - Marca el ritmo de los fotogramas.
+ * @param {object} opciones
+ * @param {{respuesta: number, amortiguacion: number}} opciones.resorte
+ * @param {Function} opciones.alCambiar - Recibe el avance (0 → ~1, con rebote) en cada fotograma.
+ * @param {Function} [opciones.alTerminar]
+ * @returns {Clutter.Timeline|null} Para detenerla (stop()); null si fue instantánea.
+ */
+export function animarValorConResorte(actor, {resorte: resorteBase, alCambiar, alTerminar}) {
+    const resorte = resorteDelUsuario(resorteBase);
+    const conAnimacion = animacionObligatoria() || St.Settings.get().enable_animations;
+    if (!conAnimacion || !actor.mapped) {
+        alCambiar(1);
+        alTerminar?.();
+        return null;
+    }
+    const linea = new Clutter.Timeline({actor, duration: duracionFisica(resorte)});
+    linea.connect('new-frame', () => alCambiar(posicionResorte(resorte, linea.get_elapsed_time() / 1000)));
+    linea.connect('completed', () => {
+        alCambiar(1);
+        alTerminar?.();
+    });
+    linea.start();
+    return linea;
+}
+
+/**
  * Tiempo (ms) que tarda un resorte en asentarse (con el resorte físico, el del núcleo).
  * @param {{respuesta: number, amortiguacion: number}} resorte
  * @returns {number}
  */
 export function duracionResorte(resorte) {
-    if (!USAR_RESORTE_FISICO)
-        return Math.round(resorte.respuesta * (resorte.amortiguacion < 0.8 ? 1100 : 800));
-    return duracionFisica(resorte);
+    const delUsuario = resorteDelUsuario(resorte);
+    return USAR_RESORTE_FISICO ? duracionFisica(delUsuario) : curvaDe(delUsuario).duracion;
 }
 
 /**
@@ -121,13 +214,14 @@ export function duracionResorte(resorte) {
  * @param {number} [opciones.retraso=0] - ms antes de empezar.
  * @param {Function} [opciones.alTerminar] - Solo si la animación llega al final.
  */
-export function animarConResorte(actor, propiedades, {resorte, retraso = 0, alTerminar}) {
+export function animarConResorte(actor, propiedades, {resorte: resorteBase, retraso = 0, alTerminar}) {
+    const resorte = resorteDelUsuario(resorteBase);
     if (!USAR_RESORTE_FISICO) {
         animarConCurvaIntegrada(actor, propiedades, {resorte, retraso, alTerminar});
         return;
     }
 
-    const duracion = duracionResorte(resorte);
+    const duracion = duracionFisica(resorte);
     const nombres = Object.keys(propiedades);
 
     actor.ease({
@@ -165,21 +259,21 @@ export function animarConResorte(actor, propiedades, {resorte, retraso = 0, alTe
 }
 
 /**
- * Equivalente al resorte con las curvas integradas de GNOME (código en C, probado).
- * - Resorte con rebote (amortiguación < 0,8) → EASE_OUT_BACK: se pasa ~10 % y vuelve.
- * - Resorte firme → EASE_OUT_CUBIC: llega rápido y frena suave.
- * La duración sale de la `respuesta` del resorte.
+ * Equivalente al resorte (ya ajustado) con las curvas integradas de GNOME (código en C,
+ * probado). Ver curvaDe().
  */
 function animarConCurvaIntegrada(actor, propiedades, {resorte, retraso, alTerminar}) {
-    const conRebote = resorte.amortiguacion < 0.8;
+    const {duracion, modo, bezier} = curvaDe(resorte);
     actor.ease({
         ...propiedades,
-        duration: Math.round(resorte.respuesta * (conRebote ? 1100 : 800)),
+        duration: duracion,
         delay: retraso,
-        mode: conRebote ? Clutter.AnimationMode.EASE_OUT_BACK : Clutter.AnimationMode.EASE_OUT_CUBIC,
+        mode: modo,
         animationRequired: animacionObligatoria(),
         onComplete: alTerminar,
     });
+    if (bezier)
+        ponerCurvaReboteFuerte(actor, Object.keys(propiedades));
 }
 
 /**
@@ -194,13 +288,15 @@ function animarConCurvaIntegrada(actor, propiedades, {resorte, retraso, alTermin
  * @param {Function} [opciones.alTerminar] - Solo si la animación llega al final.
  */
 export function animarPropiedadConResorte(actor, propiedad, valor, {resorte, alTerminar}) {
-    const conRebote = resorte.amortiguacion < 0.8;
+    const {duracion, modo, bezier} = curvaDe(resorteDelUsuario(resorte));
     actor.ease_property(propiedad, valor, {
-        duration: Math.round(resorte.respuesta * (conRebote ? 1100 : 800)),
-        mode: conRebote ? Clutter.AnimationMode.EASE_OUT_BACK : Clutter.AnimationMode.EASE_OUT_CUBIC,
+        duration: duracion,
+        mode: modo,
         animationRequired: animacionObligatoria(),
         onComplete: alTerminar,
     });
+    if (bezier)
+        ponerCurvaReboteFuerte(actor, [propiedad]);
 }
 
 // ───────────────────────── Contenido con desenfoque ─────────────────────────

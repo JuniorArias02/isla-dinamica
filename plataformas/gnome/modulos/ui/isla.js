@@ -15,14 +15,18 @@
  * intenciones del usuario mediante las acciones que le pasa extension.js.
  */
 
+import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
+import Shell from 'gi://Shell';
 
+import * as GrabHelper from 'resource:///org/gnome/shell/ui/grabHelper.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {
     ESTADOS,
     TIPOS_ALERTA,
+    FASES_BANDEJA,
     ANCHO_ALERTA_PX,
     ANCHO_ALERTA_COMPACTA_PX,
     ANCHO_EXPANDIDO_PX,
@@ -37,7 +41,9 @@ import {
     debeConfirmarAsomo,
     direccionCambioDirecto,
 } from '../../nucleo/estado/logicaAsomo.js';
-import {ajuste, alCambiarAjuste, dejarDeEscucharAjustes, AJUSTES, ARRASTRE_CAPSULA} from '../ajustes.js';
+import {
+    ajuste, alCambiarAjuste, dejarDeEscucharAjustes, objetoAjustes, AJUSTES, ARRASTRE_CAPSULA, MODOS_RESPUESTA,
+} from '../ajustes.js';
 import {GestorEstilos} from './estilos/gestorEstilos.js';
 import {relojDelPanel} from '../compat/internosGnome.js';
 import {DialogoEvento} from './dialogoEvento.js';
@@ -45,8 +51,12 @@ import {DialogoRespuesta} from './dialogoRespuesta.js';
 import {BotonPanel} from './botonPanel.js';
 import {FASES_ASOMO} from './componentes/asomo.js';
 import {TarjetaFlotante} from './tarjetaFlotante.js';
+import {WidgetMusica} from './widgetMusica.js';
 import {GestorInteraccion} from './interaccion.js';
 import {AlertaBluetooth} from './vistas/alertaBluetooth.js';
+import {AlertaTelefono} from './vistas/alertaTelefono.js';
+import {AlertaTerminal} from './vistas/alertaTerminal.js';
+import {AlertaAviso} from './vistas/alertaAviso.js';
 import {AlertaNotificacion} from './vistas/alertaNotificacion.js';
 import {AlertaIndicador} from './vistas/alertaIndicador.js';
 import {AlertaEnergia} from './vistas/alertaEnergia.js';
@@ -54,8 +64,11 @@ import {AlertaPortapapeles} from './vistas/alertaPortapapeles.js';
 import {AlertaTemporizador} from './vistas/alertaTemporizador.js';
 import {AlertaModo} from './vistas/alertaModo.js';
 import {AlertaCaptura} from './vistas/alertaCaptura.js';
+import {AlertaBandeja} from './vistas/alertaBandeja.js';
+import {IconoArrastre} from './componentes/iconoArrastre.js';
 import {AlertaGrabacion} from './vistas/alertaGrabacion.js';
 import {AlertaLlamada} from './vistas/alertaLlamada.js';
+import {VistaRespuesta} from './vistas/vistaRespuesta.js';
 import {MenuContextual} from './menuContextual.js';
 import {VistaExpandida, PAGINAS} from './vistas/vistaExpandida.js';
 
@@ -71,7 +84,12 @@ const PAGINA_DE_ACTIVIDAD = Object.freeze({
     [ACTIVIDADES.AUDIO]: PAGINAS.AUDIO,
     [ACTIVIDADES.TEMPORIZADOR]: PAGINAS.TEMPORIZADOR,
     [ACTIVIDADES.AURICULARES]: PAGINAS.DISPOSITIVOS,
+    // Lo que se descargó va a la bandeja.
+    [ACTIVIDADES.DESCARGA]: PAGINAS.BANDEJA,
 });
+
+/** Indicadores del panel que reemplaza la página Controles (roles de Main.panel.statusArea). */
+const INDICADORES_PANEL_DERECHO = Object.freeze(['quickSettings', 'keyboard']);
 
 /** Actividad que corresponde a cada página (solo las que pueden ir en la cápsula). */
 const ACTIVIDAD_DE_PAGINA = Object.freeze({
@@ -93,9 +111,14 @@ export class IslaUI {
      * @param {Function} acciones.establecerNoMolestar - Recibe true/false (menú del clic derecho).
      * @param {Function} acciones.abrirAjustes - Abre la ventana de ajustes.
      * @param {Function} acciones.abrirRegistro - Abre el registro de errores.
-     * @param {object} acciones.calendario - {abrir(), actualizar(), nuevoEvento(dia)} de la página Calendario.
+     * @param {object} acciones.calendario - {abrir(), actualizar(), nuevoEvento(dia), quitarCuentaRegresiva(linea)}
+     *   de la página Calendario.
      * @param {object} acciones.capturas - {abrirCaptura(), abrirGrabacion(), detenerGrabacion()}.
      * @param {object} acciones.llamada - {mostrar(), alternarSilencio()} de la llamada en curso.
+     * @param {object} acciones.controles - Acciones del centro de control (ver PaginaControles).
+     * @param {object} acciones.sistema - {leer(), reiniciar()} del monitor del sistema.
+     * @param {object} acciones.portapapeles - {copiar(id), quitar(id), limpiar()} del historial del portapapeles.
+     * @param {object} acciones.bandeja - {copiar(id), mostrarEnCarpeta(id), quitar(id), limpiar()} de la bandeja.
      * @param {object} acciones.notificaciones - {activar(id), descartar(id), limpiar(), responder(notificacion)}
      *   de la página de notificaciones y de las alertas.
      * @param {object} acciones.multimedia - alternar, siguiente, anterior, mostrarReproductor, obtenerPosicion.
@@ -131,15 +154,33 @@ export class IslaUI {
         this._boton.connect('destroy', () => {
             this._destruida = true;
         });
+        /** Lo que se arrastra sobre la isla se ve encima y vuela a la bandeja al soltarlo. */
+        this._iconoArrastre = new IconoArrastre();
         this._tarjeta = new TarjetaFlotante({
             obtenerAncla: () => this._boton.pildora.obtenerRectangulo(),
             // La cápsula "recibe" a la isla que se cierra con un pequeño rebote.
             alCerrarse: () => aterrizar(this._boton.pildora),
         });
+        // La música en un widget que se pone en cualquier parte (ajuste "Widget de música").
+        this._widgetMusica = new WidgetMusica(acciones.multimedia);
 
         // Cada tipo de alerta tiene su vista y su ancho.
         this._alertas = {
             [TIPOS_ALERTA.BLUETOOTH]: {vista: new AlertaBluetooth(), ancho: ANCHO_ALERTA_PX},
+            [TIPOS_ALERTA.TELEFONO]: {vista: new AlertaTelefono(), ancho: ANCHO_ALERTA_PX},
+            [TIPOS_ALERTA.TERMINAL]: {vista: new AlertaTerminal(), ancho: ANCHO_ALERTA_PX},
+            [TIPOS_ALERTA.USB]: {
+                vista: new AlertaAviso({alPulsarBoton: datos => this._expulsarUsb(datos)}),
+                ancho: ANCHO_ALERTA_PX,
+            },
+            [TIPOS_ALERTA.PANTALLA]: {
+                vista: new AlertaAviso({alPulsarBoton: (_datos, modo) => this._acciones.pantallas.cambiarModo(modo)}),
+                ancho: ANCHO_ALERTA_PX,
+            },
+            [TIPOS_ALERTA.RED]: {vista: new AlertaAviso(), ancho: ANCHO_ALERTA_PX},
+            [TIPOS_ALERTA.LLUVIA]: {vista: new AlertaAviso(), ancho: ANCHO_ALERTA_PX},
+            [TIPOS_ALERTA.DESCANSO]: {vista: new AlertaAviso(), ancho: ANCHO_ALERTA_PX},
+            [TIPOS_ALERTA.IMPRESION]: {vista: new AlertaAviso(), ancho: ANCHO_ALERTA_PX},
             [TIPOS_ALERTA.NOTIFICACION]: {
                 vista: new AlertaNotificacion({alResponder: datos => this._acciones.notificaciones.responder(datos)}),
                 ancho: ANCHO_ALERTA_PX,
@@ -150,6 +191,7 @@ export class IslaUI {
             [TIPOS_ALERTA.TEMPORIZADOR]: {vista: new AlertaTemporizador(), ancho: ANCHO_ALERTA_PX},
             [TIPOS_ALERTA.MODO]: {vista: new AlertaModo(), ancho: ANCHO_ALERTA_COMPACTA_PX},
             [TIPOS_ALERTA.CAPTURA]: {vista: new AlertaCaptura(), ancho: ANCHO_ALERTA_PX},
+            [TIPOS_ALERTA.BANDEJA]: {vista: new AlertaBandeja(), ancho: ANCHO_ALERTA_PX},
             [TIPOS_ALERTA.GRABACION]: {vista: new AlertaGrabacion(), ancho: ANCHO_ALERTA_PX},
             [TIPOS_ALERTA.LLAMADA]: {
                 vista: new AlertaLlamada({
@@ -159,6 +201,27 @@ export class IslaUI {
                 ancho: ANCHO_ALERTA_PX,
             },
         };
+        // Responder un chat dentro de la isla (ajuste "Responder en" → "La isla"). Mientras se
+        // escribe, la isla no cambia a otra cosa; los avisos que lleguen esperan.
+        this._respondiendo = false;
+        this._vistaRespuesta = new VistaRespuesta({
+            alCambiarAltura: () => {
+                if (this._respondiendo)
+                    this._tarjeta.mostrar(this._vistaRespuesta, ANCHO_ALERTA_PX);
+            },
+        });
+        // GNOME · GrabHelper (el de los menús del panel): el teclado va al campo; Esc o un clic
+        // fuera de la isla cancelan.
+        this._agarreRespuesta = new GrabHelper.GrabHelper(this._tarjeta, {actionMode: Shell.ActionMode.POPUP});
+        // Lo mismo al escribir una nota rápida (Esc o un clic fuera sueltan el teclado).
+        this._agarreNotas = new GrabHelper.GrabHelper(this._tarjeta, {actionMode: Shell.ActionMode.POPUP});
+        this._escribiendoNota = false;
+        // Abierta con el atajo, la isla toma el teclado: ← → cambian de página; Esc o un clic
+        // fuera la cierran.
+        this._agarreTeclado = new GrabHelper.GrabHelper(this._tarjeta, {actionMode: Shell.ActionMode.POPUP});
+        this._conTeclado = false;
+        this._pedirTeclado = false;
+
         this._expandida = new VistaExpandida({
             multimedia: acciones.multimedia,
             audio: acciones.audio,
@@ -168,12 +231,28 @@ export class IslaUI {
             temporizador: acciones.temporizador,
             alAbrirCalendario: () => this._acciones.calendario.abrir(),
             alNuevoEvento: dia => this._acciones.calendario.nuevoEvento(dia),
+            alQuitarCuentaRegresiva: linea => this._acciones.calendario.quitarCuentaRegresiva(linea),
             clima: {
                 elegirCiudad: () => this._acciones.clima.elegirCiudad(),
                 actualizar: () => this._acciones.clima.actualizar(),
             },
             alDetenerGrabacion: () => this._acciones.capturas.detenerGrabacion(),
             llamada: acciones.llamada,
+            controles: acciones.controles,
+            sistema: acciones.sistema,
+            portapapeles: acciones.portapapeles,
+            bandeja: acciones.bandeja,
+            telefono: {
+                ...acciones.telefono,
+                escribir: escribir => this._alEscribirNota(escribir, this._expandida.focoTelefono),
+            },
+            apps: acciones.apps,
+            notas: {
+                agregar: texto => this._acciones.notas.agregar(texto),
+                copiar: texto => this._acciones.notas.copiar(texto),
+                quitar: texto => this._acciones.notas.quitar(texto),
+                escribir: escribir => this._alEscribirNota(escribir),
+            },
             // Ver la página de notificaciones las marca como vistas.
             alVerPagina: id => {
                 if (id === PAGINAS.NOTIFICACIONES)
@@ -195,6 +274,8 @@ export class IslaUI {
                     this._tarjeta.mostrar(this._expandida, ANCHO_EXPANDIDO_PX);
             },
         });
+        this._expandida.connect('key-press-event', protegido('isla: flechas del teclado',
+            (_actor, evento) => this._alPulsarTecla(evento), Clutter.EVENT_PROPAGATE));
 
         // Clic derecho en la cápsula: No molestar, ajustes y registro de errores.
         this._menu = new MenuContextual({
@@ -243,18 +324,60 @@ export class IslaUI {
         // Sin trackFullscreen: GNOME volvería a hacer visible la tarjeta oculta en cada
         // cambio de ventanas. La visibilidad la controla solo la TarjetaFlotante.
         Main.layoutManager.addTopChrome(this._tarjeta);
+        // Sobre las ventanas, debajo de la isla. Sin trackFullscreen (GNOME lo volvería a
+        // mostrar sin música): la pantalla completa la mira mostrarVista().
+        Main.layoutManager.addChrome(this._widgetMusica);
+        this._widgetMusica.establecerActivado(ajuste(AJUSTES.WIDGET_MUSICA));
+        alCambiarAjuste(AJUSTES.WIDGET_MUSICA, activado => this._widgetMusica.establecerActivado(activado), this);
 
-        // Estilo (Liquid Glass o negro clásico): una clase en las dos raíces; cambia al instante.
-        this._estilos = new GestorEstilos({rutaExtension: this._rutaExtension, raices: [this._boton, this._tarjeta]});
-        this._estilos.aplicar(ajuste(AJUSTES.ESTILO_ISLA));
+        // Estilo (Liquid Glass, negro clásico o Sólido con su tema): una clase en las raíces;
+        // cambia al instante.
+        this._estilos = new GestorEstilos({
+            rutaExtension: this._rutaExtension,
+            raices: [this._boton, this._tarjeta, this._expandida, this._widgetMusica],
+        });
+        const aplicarEstilo = () => this._estilos?.aplicar(ajuste(AJUSTES.ESTILO_ISLA), ajuste(AJUSTES.TEMA_ISLA),
+            ajuste(AJUSTES.FORMA_ISLA));
+        aplicarEstilo();
         // Después de aplicarlo, extension.js pide redibujar la vista (cualquier ajuste lo hace):
         // así lo que el estilo no usa (ej. el color de la portada) se quita o se pone.
-        alCambiarAjuste(AJUSTES.ESTILO_ISLA, estilo => this._estilos?.aplicar(estilo), this);
+        alCambiarAjuste(AJUSTES.ESTILO_ISLA, aplicarEstilo, this);
+        alCambiarAjuste(AJUSTES.TEMA_ISLA, aplicarEstilo, this);
+        alCambiarAjuste(AJUSTES.FORMA_ISLA, aplicarEstilo, this);
 
         // El reloj de Ubuntu se oculta (la isla muestra la hora) según el ajuste, y reacciona al instante.
         this._relojGnome = relojDelPanel();
         this._aplicarRelojDeGnome(ajuste(AJUSTES.OCULTAR_RELOJ_GNOME));
         alCambiarAjuste(AJUSTES.OCULTAR_RELOJ_GNOME, ocultar => this._aplicarRelojDeGnome(ocultar), this);
+
+        // El panel derecho (menú del sistema y teclado) se oculta si el usuario lo pidió. GNOME
+        // vuelve a mostrar los indicadores cuando cambia el modo de sesión: se reaplica.
+        this._panelDerechoOculto = false;
+        this._aplicarPanelDerecho(ajuste(AJUSTES.OCULTAR_PANEL_DERECHO));
+        alCambiarAjuste(AJUSTES.OCULTAR_PANEL_DERECHO, ocultar => this._aplicarPanelDerecho(ocultar), this);
+        Main.sessionMode.connectObject('updated', protegido('isla: cambio de modo de sesión',
+            () => this._aplicarPanelDerecho(this._panelDerechoOculto, true)), this);
+
+        // Atajo de teclado (ajuste "Atajo para abrir la isla"): abre o cierra la isla.
+        this._conAtajo = false;
+        const configuracion = objetoAjustes();
+        if (configuracion) {
+            // También con la isla tomando el teclado (POPUP), para cerrarla con el mismo atajo.
+            Main.wm.addKeybinding(AJUSTES.ATAJO_ABRIR, configuracion, Meta.KeyBindingFlags.NONE,
+                Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW | Shell.ActionMode.POPUP,
+                protegido('isla: atajo de teclado', () => this._alternarConAtajo()));
+            this._conAtajo = true;
+            // Atajo "Guardar lo copiado en la bandeja".
+            Main.wm.addKeybinding(AJUSTES.ATAJO_BANDEJA, configuracion, Meta.KeyBindingFlags.NONE,
+                Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW,
+                protegido('isla: atajo de la bandeja', () => this._acciones.bandeja.guardarCopiado()));
+        }
+
+        // Una ventana entra o sale de pantalla completa: los avisos se ocultan o vuelven.
+        global.display.connectObject('in-fullscreen-changed', protegido('isla: pantalla completa', () => {
+            if (this._vistaCompleta)
+                this.mostrarVista(this._vistaCompleta);
+        }), this);
 
         // Se conectó o desconectó una pantalla: la isla sigue a la cápsula a su nuevo sitio.
         Main.layoutManager.connectObject('monitors-changed',
@@ -300,6 +423,96 @@ export class IslaUI {
             this._relojGnome?.show();
     }
 
+    /** El atajo de teclado: abre la isla, o la cierra si ya está abierta. */
+    _alternarConAtajo() {
+        // Con un menú de GNOME abierto (también POPUP), el atajo no hace nada.
+        if (Main.actionMode === Shell.ActionMode.POPUP && !this._conTeclado && !this._escribiendoNota)
+            return;
+        if (this._vista?.estado === ESTADOS.EXPANDIDO) {
+            this._acciones.cerrarTarjeta();
+        } else {
+            this._pedirTeclado = true;
+            this._abrir();
+        }
+    }
+
+    /** La isla abierta con el atajo toma el teclado hasta Esc, un clic fuera o cerrarse. */
+    _tomarTeclado() {
+        if (this._conTeclado || this._escribiendoNota || this._respondiendo || this._destruida)
+            return;
+        const agarrada = this._agarreTeclado.grab({
+            actor: this._tarjeta,
+            focus: this._expandida,
+            onUngrab: protegido('isla: soltar el teclado', delUsuario => this._alSoltarTeclado(delUsuario)),
+        });
+        if (!agarrada)
+            return;
+        this._conTeclado = true;
+        // Con el puntero lejos, no se cierra sola a los 3 s.
+        this._interaccion.establecerEscribiendo(true);
+    }
+
+    /** Suelta el teclado sin cerrar la isla (si lo tenía). */
+    _soltarTeclado() {
+        if (this._conTeclado)
+            this._agarreTeclado.ungrab({actor: this._tarjeta});
+    }
+
+    /** @param {boolean} delUsuario - Esc o un clic fuera: también se cierra la isla. */
+    _alSoltarTeclado(delUsuario) {
+        if (!this._conTeclado)
+            return;
+        this._conTeclado = false;
+        this._interaccion.establecerEscribiendo(false);
+        if (delUsuario && this._vista?.estado === ESTADOS.EXPANDIDO)
+            this._acciones.cerrarTarjeta();
+    }
+
+    /** ← → cambian de página mientras la isla tiene el teclado. */
+    _alPulsarTecla(evento) {
+        if (!this._conTeclado)
+            return Clutter.EVENT_PROPAGATE;
+        const tecla = evento.get_key_symbol();
+        if (tecla === Clutter.KEY_Left || tecla === Clutter.KEY_KP_Left) {
+            this._expandida.pasarPagina(-1);
+            return Clutter.EVENT_STOP;
+        }
+        if (tecla === Clutter.KEY_Right || tecla === Clutter.KEY_KP_Right) {
+            this._expandida.pasarPagina(1);
+            return Clutter.EVENT_STOP;
+        }
+        return Clutter.EVENT_PROPAGATE;
+    }
+
+    /**
+     * ¿El aviso taparía una ventana en pantalla completa (película, juego)? Las llamadas
+     * siempre se muestran. El aviso sigue contando su tiempo aunque no se vea.
+     * @param {object|null} alerta
+     * @returns {boolean}
+     */
+    _tapaPantallaCompleta(alerta) {
+        if (!alerta || alerta.tipo === TIPOS_ALERTA.LLAMADA || !ajuste(AJUSTES.OCULTAR_EN_PANTALLA_COMPLETA))
+            return false;
+        return global.display.get_monitor_in_fullscreen(Main.layoutManager.primaryIndex);
+    }
+
+    /**
+     * Oculta o muestra el menú del sistema y el de teclado del panel (Main.panel.statusArea).
+     * Se ocultan sus contenedores: los indicadores se muestran y ocultan solos por dentro.
+     * @param {boolean} ocultar
+     * @param {boolean} [forzar=false] - Reaplicar aunque no haya cambiado (GNOME los volvió a mostrar).
+     */
+    _aplicarPanelDerecho(ocultar, forzar = false) {
+        if (ocultar === this._panelDerechoOculto && !forzar)
+            return;
+        this._panelDerechoOculto = ocultar;
+        for (const rol of INDICADORES_PANEL_DERECHO) {
+            const contenedor = Main.panel.statusArea[rol]?.container;
+            if (contenedor)
+                contenedor.visible = !ocultar;
+        }
+    }
+
     /**
      * Mientras se graba, la isla muestra el contador y el botón para detener: el
      * indicador rojo de GNOME sobra. Se oculta su contenedor del panel (el indicador
@@ -338,12 +551,91 @@ export class IslaUI {
     }
 
     /**
-     * Abre la ventanita para responder un chat sin abrir la app. Si ya hay una ventanita, nada.
-     * @param {object} opciones - Las de DialogoRespuesta: {titulo, nombreApp, imagen, iconoApp, mensajes, alEnviar}.
+     * Responder un chat sin abrir la app: en una ventanita o dentro de la isla, según el ajuste
+     * "Responder en". Si ya se está respondiendo, nada.
+     * @param {object} opciones - {titulo, nombreApp, imagen, iconoApp, mensajes, alEnviar}.
      * @returns {boolean} true si quedó abierta.
      */
     abrirRespuesta(opciones) {
+        if (ajuste(AJUSTES.MODO_RESPUESTA) === MODOS_RESPUESTA.ISLA)
+            return this._responderEnIsla(opciones);
         return this._abrirDialogo(() => new DialogoRespuesta(opciones));
+    }
+
+    /** La isla se abre con el campo para escribir y se queda hasta enviar o cancelar. */
+    _responderEnIsla(opciones) {
+        if (this._respondiendo || this._dialogo)
+            return true;
+        this._soltarTeclado();
+        this._vistaRespuesta.preparar({...opciones, alTerminar: () => this._terminarRespuesta()});
+        this._respondiendo = true;
+        this._claveAlertaMostrada = null;
+        this._tarjeta.mostrar(this._vistaRespuesta, ANCHO_ALERTA_PX);
+        this._vistaRespuesta.animarEntrada();
+        const agarrada = this._agarreRespuesta.grab({
+            actor: this._tarjeta,
+            focus: this._vistaRespuesta.foco,
+            onUngrab: protegido('responder en la isla: Esc o clic fuera', () => this._vistaRespuesta.cancelar()),
+        });
+        if (!agarrada) {
+            this._vistaRespuesta.cancelar();
+            return false;
+        }
+        return true;
+    }
+
+    /** Se envió o se canceló: la isla vuelve a lo que le toca. */
+    _terminarRespuesta() {
+        if (!this._respondiendo)
+            return;
+        this._respondiendo = false;
+        this._agarreRespuesta.ungrab({actor: this._tarjeta});
+        if (this._vistaCompleta)
+            this.mostrarVista(this._vistaCompleta);
+        else
+            this._tarjeta.ocultar();
+    }
+
+    /**
+     * Se tocó el campo de las notas (o el de responder un SMS del celular): la isla toma el
+     * teclado (y no se cierra sola) hasta Esc, un clic fuera o cerrarse.
+     * @param {boolean} escribir
+     * @param {Clutter.Text} [foco] - El campo que recibe el teclado.
+     */
+    _alEscribirNota(escribir, foco = this._expandida.focoNotas) {
+        if (!escribir) {
+            this._soltarTecladoNotas();
+            return;
+        }
+        if (this._escribiendoNota || this._respondiendo || this._destruida)
+            return;
+        // Las notas toman el teclado en lugar de las flechas.
+        this._soltarTeclado();
+        // Antes de agarrar: el agarre vuelve a dar el foco al campo (y avisa otra vez). Sin foco
+        // previo, al soltar (Esc) GNOME no se lo devuelve al campo (que volvería a agarrar).
+        this._escribiendoNota = true;
+        global.stage.set_key_focus(null);
+        const agarrada = this._agarreNotas.grab({
+            actor: this._tarjeta,
+            focus: foco,
+            onUngrab: protegido('notas: Esc o clic fuera', () => this._soltarTecladoNotas()),
+        });
+        if (!agarrada) {
+            this._escribiendoNota = false;
+            this._expandida.soltarFocoNotas();
+            return;
+        }
+        this._interaccion.establecerEscribiendo(true);
+    }
+
+    /** Suelta el teclado de las notas (si lo tenía). */
+    _soltarTecladoNotas() {
+        if (!this._escribiendoNota)
+            return;
+        this._escribiendoNota = false;
+        this._agarreNotas.ungrab({actor: this._tarjeta});
+        this._expandida.soltarFocoNotas();
+        this._interaccion.establecerEscribiendo(false);
     }
 
     /** Una ventanita a la vez, con el estilo de la isla (raíz de GestorEstilos mientras vive). */
@@ -364,12 +656,85 @@ export class IslaUI {
     }
 
     /**
+     * Dónde se ve la isla ahora (la isla grande si está abierta; si no, la cápsula), en
+     * coordenadas de pantalla. La bandeja de archivos recibe lo que se suelta ahí.
+     * @returns {{x: number, y: number, ancho: number, alto: number}|null}
+     */
+    zonaArrastre() {
+        if (this._destruida)
+            return null;
+        if (this._tarjeta.abierta) {
+            const [x, y] = this._tarjeta.get_transformed_position();
+            const [ancho, alto] = this._tarjeta.get_transformed_size();
+            return {x, y, ancho, alto};
+        }
+        return this._boton.pildora.obtenerRectangulo();
+    }
+
+    /**
+     * El puntero está sobre la ventana invisible de la bandeja (una fila que se puede
+     * arrastrar): la isla no se cierra sola.
+     * @param {boolean} prestado
+     */
+    establecerPunteroPrestado(prestado) {
+        if (!this._destruida)
+            this._interaccion.establecerPunteroPrestado(prestado);
+    }
+
+    /**
+     * Un arrastre (de archivos) pasa sobre la isla: su icono se ve encima, atraído hacia ella.
+     * @param {number|null} x - Puntero en pantalla; null si salió de la isla.
+     * @param {number} [y]
+     */
+    seguirArrastre(x, y) {
+        if (this._destruida)
+            return;
+        if (x === null) {
+            this._iconoArrastre.retirar();
+            return;
+        }
+        const alerta = this._alertas[TIPOS_ALERTA.BANDEJA].vista;
+        // Con el celular cerca hay dos destinos: se marca el que está bajo el puntero.
+        if (alerta.mapped)
+            alerta.elegirDestino(x);
+        let centro = alerta.mapped ? alerta.centroDeAtraccion() : null;
+        if (!centro) {
+            const zona = this.zonaArrastre();
+            centro = zona ? [zona.x + zona.ancho / 2, zona.y + zona.alto / 2] : null;
+        }
+        this._iconoArrastre.seguir(x, y, centro);
+    }
+
+    /**
+     * Adónde va lo que se acaba de soltar: 'celular' si se soltó sobre ese destino; si no, 'bandeja'.
+     * @returns {'bandeja'|'celular'}
+     */
+    destinoArrastre() {
+        if (this._destruida)
+            return 'bandeja';
+        const alerta = this._alertas[TIPOS_ALERTA.BANDEJA].vista;
+        return alerta.mapped ? alerta.destino : 'bandeja';
+    }
+
+    /** Se soltó sobre la isla: el icono espera a "En la bandeja" para volar hasta ella. */
+    soltarArrastre() {
+        if (!this._destruida)
+            this._iconoArrastre.soltar();
+    }
+
+    /** @returns {Clutter.Actor[]} Lo que tapa el puntero sobre la isla (se aparta al soltar archivos). */
+    actoresArrastre() {
+        return this._destruida ? [] : [this._boton, this._tarjeta];
+    }
+
+    /**
      * Dibuja la vista calculada por el ControladorIsla.
      * @param {import('../../nucleo/estado/controlador.js').Vista} vistaCompleta
      */
     mostrarVista(vistaCompleta) {
         if (this._destruida)
             return;
+        this._vistaCompleta = vistaCompleta;
         // Lo que el estilo elegido no usa no llega a dibujarse (ej. el color de la portada).
         const vista = this._estilos?.adaptarVista(vistaCompleta) ?? vistaCompleta;
         this._vista = vista;
@@ -383,13 +748,25 @@ export class IslaUI {
         this._boton.pildora.establecerNoLeidas(this._hayNoLeidas());
         this._expandida.actualizar(pista, dispositivos, vista.reloj, vista.notificaciones ?? [], vista.temporizador,
             vista.calendario ?? null, vista.grabacion ?? null, vista.llamada ?? null, vista.audio ?? null, vista.clima ?? null,
-            Boolean(vista.respuestasListas));
+            Boolean(vista.respuestasListas), vista.controles ?? null, vista.modos ?? null, vista.portapapeles ?? [], vista.bandeja ?? [],
+            vista.notas ?? null, vista.descargas ?? [], vista.telefono ?? null);
         this._menu.actualizarGrabacion(Boolean(vista.grabacion?.grabando));
         this._aplicarIndicadorGrabacion(Boolean(vista.grabacion?.grabando));
+        this._widgetMusica.actualizar(pista, ajuste(AJUSTES.OCULTAR_EN_PANTALLA_COMPLETA) &&
+            global.display.get_monitor_in_fullscreen(this._widgetMusica.indiceMonitor));
+
+        // Mientras se responde en la isla, la tarjeta y los gestos quedan como están.
+        if (this._respondiendo) {
+            this._expandida.establecerActiva(false, null);
+            return;
+        }
 
         switch (estado) {
         case ESTADOS.ALERTA:
-            this._mostrarAlerta(alerta);
+            if (this._tapaPantallaCompleta(alerta))
+                this._tarjeta.ocultar();
+            else
+                this._mostrarAlerta(alerta);
             break;
         case ESTADOS.EXPANDIDO:
             this._tarjeta.mostrar(this._expandida, ANCHO_EXPANDIDO_PX);
@@ -399,9 +776,19 @@ export class IslaUI {
         }
 
         this._expandida.establecerActiva(estado === ESTADOS.EXPANDIDO, this._paginaSolicitada);
-        if (estado === ESTADOS.EXPANDIDO)
+        if (estado === ESTADOS.EXPANDIDO) {
             this._paginaSolicitada = null;
+            if (this._pedirTeclado)
+                this._tomarTeclado();
+        }
+        this._pedirTeclado = false;
 
+        // Con la isla cerrada, ninguna fila de la bandeja se puede arrastrar ni se escribe una nota.
+        if (estado !== ESTADOS.EXPANDIDO) {
+            this._acciones.bandeja?.retirar();
+            this._soltarTecladoNotas();
+            this._soltarTeclado();
+        }
         this._interaccion.alCambiarEstado(estado);
         this._actualizarTinteTarjeta();
     }
@@ -422,16 +809,34 @@ export class IslaUI {
             this._idRecolocar = 0;
         }
         this._restaurarRelojDeGnome();
+        Main.sessionMode.disconnectObject(this);
+        global.display.disconnectObject(this);
+        if (this._conAtajo) {
+            Main.wm.removeKeybinding(AJUSTES.ATAJO_ABRIR);
+            Main.wm.removeKeybinding(AJUSTES.ATAJO_BANDEJA);
+        }
+        this._conAtajo = false;
+        this._vistaCompleta = null;
+        if (this._panelDerechoOculto)
+            this._aplicarPanelDerecho(false);
         this._dialogo?.destroy();
+        this._respondiendo = false;
+        this._agarreRespuesta.ungrab({actor: this._tarjeta});
+        this._soltarTecladoNotas();
+        this._soltarTeclado();
         this._estilos?.destruir();
         this._estilos = null;
         this._interaccion.destruir();
 
         Main.layoutManager.removeChrome(this._tarjeta);
         this._tarjeta.destruir();
+        Main.layoutManager.removeChrome(this._widgetMusica);
+        this._widgetMusica.destroy();
 
         this._menu.destruir();
+        this._iconoArrastre.destruir();
         Object.values(this._alertas).forEach(({vista}) => vista.destroy());
+        this._vistaRespuesta.destroy();
         this._expandida.destroy();
 
         this._boton.destroy();
@@ -445,6 +850,12 @@ export class IslaUI {
         // En llamada → la llamada (es lo urgente). Con mensajes sin ver → notificaciones.
         // Si no → la actividad de la cápsula (o el calendario).
         const {principal, secundaria} = this._vista.actividades ?? {};
+        // El círculo del celular → su página.
+        if (this._boton.burbujaTelefono.hover && this._vista.telefono) {
+            this._paginaSolicitada = PAGINAS.TELEFONO;
+            this._acciones.abrirTarjeta();
+            return;
+        }
         // El círculo de una llamada que suena no tiene página: vuelve su aviso.
         if (this._boton.burbuja.hover && secundaria === ACTIVIDADES.LLAMADA_ENTRANTE) {
             this._acciones.mostrarLlamadaEntrante();
@@ -475,14 +886,20 @@ export class IslaUI {
         const {estado, alerta} = this._vista;
         // Se "aplasta" lo que se tocó: el círculo, la cápsula o la isla grande.
         let tocado = this._tarjeta;
-        if (estado === ESTADOS.REPOSO || estado === ESTADOS.MULTIMEDIA)
-            tocado = this._boton.burbuja.hover ? this._boton.burbuja : this._boton.pildora;
+        if (estado === ESTADOS.REPOSO || estado === ESTADOS.MULTIMEDIA) {
+            tocado = this._boton.pildora;
+            if (this._boton.burbuja.hover)
+                tocado = this._boton.burbuja;
+            else if (this._boton.burbujaTelefono.hover)
+                tocado = this._boton.burbujaTelefono;
+        }
         aplastar(tocado);
 
         if (estado === ESTADOS.ALERTA) {
             this._acciones.descartarAlerta(alerta.clave);
             switch (alerta.tipo) {
             case TIPOS_ALERTA.NOTIFICACION:
+            case TIPOS_ALERTA.TERMINAL:
             case TIPOS_ALERTA.CAPTURA:
             case TIPOS_ALERTA.GRABACION:
             case TIPOS_ALERTA.LLAMADA:
@@ -492,6 +909,23 @@ export class IslaUI {
             case TIPOS_ALERTA.BLUETOOTH:
                 this._paginaSolicitada = PAGINAS.DISPOSITIVOS;
                 this._acciones.abrirTarjeta();
+                break;
+            case TIPOS_ALERTA.BANDEJA:
+                // "En la bandeja": abre su página ("Enviado al celular", la del celular).
+                this._paginaSolicitada = alerta.datos?.fase === FASES_BANDEJA.ENVIADO && this._vista.telefono
+                    ? PAGINAS.TELEFONO : PAGINAS.BANDEJA;
+                this._acciones.abrirTarjeta();
+                break;
+            case TIPOS_ALERTA.TELEFONO:
+                if (this._vista.telefono) {
+                    this._paginaSolicitada = PAGINAS.TELEFONO;
+                    this._acciones.abrirTarjeta();
+                }
+                break;
+            case TIPOS_ALERTA.USB:
+                // La memoria recién conectada: se abre en Archivos.
+                if (alerta.datos?.botones?.length)
+                    this._acciones.usb.abrir(alerta.datos.id);
                 break;
             case TIPOS_ALERTA.TEMPORIZADOR:
                 // "Listo": apaga el aviso de tiempo cumplido.
@@ -511,6 +945,7 @@ export class IslaUI {
 
         // Tocar el círculo intercambia las actividades (la del círculo pasa a la cápsula).
         // Si es una llamada que suena (aviso oculto), vuelve el aviso con sus botones.
+        // El del celular no tiene actividad que intercambiar: abre su página (_abrir).
         const secundaria = this._vista.actividades?.secundaria;
         if (this._boton.burbuja.hover && secundaria === ACTIVIDADES.LLAMADA_ENTRANTE) {
             this._acciones.mostrarLlamadaEntrante();
@@ -521,6 +956,12 @@ export class IslaUI {
             return;
         }
         this._abrir();
+    }
+
+    /** "Expulsar" en el aviso de la memoria USB: el aviso se va y vuelve con "Ya puedes sacarla". */
+    _expulsarUsb(datos) {
+        this._acciones.descartarAlerta(`usb-${datos.id}`);
+        this._acciones.usb.expulsar(datos.id);
     }
 
     /** Clic derecho en la cápsula: si la isla estaba abierta se cierra y aparece el menú. */
@@ -555,7 +996,11 @@ export class IslaUI {
         if (!datos)
             return;
         this._acciones.descartarAlerta(`llamada-${datos.id}`);
-        datos.llamada?.rechazar?.();
+        // Del celular: el rojo calla el timbre (la llamada se contesta o se cuelga en el celular).
+        if (datos.llamada?.delCelular)
+            datos.llamada.silenciar?.();
+        else
+            datos.llamada?.rechazar?.();
     }
 
     /** Gesto de deslizar sobre la isla grande: cierra la tarjeta o quita la alerta. */
@@ -699,10 +1144,17 @@ export class IslaUI {
         const yaVisible = this._tarjeta.abierta;
 
         vistaAlerta.actualizar(alerta.datos, this._vista);
+        // Lo que se acaba de soltar vuela hasta la miniatura de "En la bandeja" (o "Enviado al celular").
+        const conVuelo = alerta.tipo === TIPOS_ALERTA.BANDEJA && this._iconoArrastre.esperando &&
+            [FASES_BANDEJA.GUARDADO, FASES_BANDEJA.ENVIADO].includes(alerta.datos?.fase);
+        if (conVuelo)
+            vistaAlerta.esperarVuelo();
         this._tarjeta.mostrar(vistaAlerta, ancho);
         if (otroEnvio && mismaClave && yaVisible)
             vistaAlerta.animarActualizacion?.();
         else if (otroEnvio)
             vistaAlerta.animarEntrada();
+        if (conVuelo)
+            this._iconoArrastre.aterrizar(vistaAlerta.miniatura, () => vistaAlerta.recibirVuelo());
     }
 }

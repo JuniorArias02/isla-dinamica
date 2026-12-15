@@ -1,0 +1,90 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-FileCopyrightText: 2026 JuniorArias02 */
+
+/*
+ * Widget de música (widget.html). La tarjeta llena la ventana (que mide lo mismo). Su fondo es
+ * el de la isla (`.isla-forma`): lo pinta la hoja del estilo elegido (cristal.css, solido.css,
+ * agua.css), con el tinte de la portada. Los botones van del color de la portada
+ * (--isla-acento). Abierto muestra la página Música de la isla (base.css). Sin `transition`
+ * (regla del proyecto): lo que se mueve, lo anima ui/movimiento.js.
+ */
+
+.isla-widget-raiz {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+}
+
+/* La tarjeta: su sitio y su tamaño los anima ui/widget/widgetMusica.js (la ventana puede ser
+ * algo más grande mientras crece). */
+.isla-widget {
+    position: absolute;
+    color: #ffffff;
+}
+
+/* Lo pequeño y lo abierto, cada uno con su tamaño final, pegados arriba a la izquierda. */
+.isla-widget-capa {
+    position: absolute;
+    top: 0;
+    left: 0;
+    box-sizing: border-box;
+}
+
+.isla-widget-fila {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    padding: 12px 14px;
+}
+
+.isla-widget-caratula {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+}
+
+.isla-widget-textos {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.isla-widget-titulo,
+.isla-widget-artista {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.isla-widget-titulo {
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.isla-widget-artista {
+    color: rgba(255, 255, 255, 0.6);
+    font-size: 12.5px;
+    font-weight: 600;
+}
+
+.isla-widget-boton {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    color: var(--isla-acento, #ffffff);
+}
+
+.isla-widget-boton:hover {
+    background-color: rgba(255, 255, 255, 0.1);
+}
+
+.isla-widget-boton .isla-icono {
+    width: 18px;
+    height: 18px;
+}

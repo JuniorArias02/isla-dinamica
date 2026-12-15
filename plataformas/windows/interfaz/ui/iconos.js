@@ -12,31 +12,70 @@
 import {crear} from './dom.js';
 
 export const ICONOS = Object.freeze({
+    ADELANTE: 'adelante',
+    AIRPODS_MAX: 'airpods-max',
+    AIRPODS_PRO: 'airpods-pro',
     ANTERIOR: 'anterior',
+    ATRAS: 'atras',
     AURICULARES: 'auriculares',
     AVION: 'avion',
+    BAJADA: 'bajada',
     BATERIA: 'bateria',
+    BLUETOOTH: 'bluetooth',
     BRILLO: 'brillo',
     CALENDARIO: 'calendario',
+    CAMARA: 'camara',
     CAMPANA: 'campana',
+    CANDADO: 'candado',
     CAPTURA: 'captura',
     CERRAR: 'cerrar',
+    BANDEJA: 'bandeja',
+    DESCARGA: 'descarga',
+    CARPETA: 'carpeta',
     CHECK: 'check',
+    COLGAR: 'colgar',
     DETENER: 'detener',
+    DISCO: 'disco',
+    ENCENDIDO: 'encendido',
+    ENGRANAJE: 'engranaje',
     ENVIAR: 'enviar',
     ESTUCHE: 'estuche',
+    GOTA: 'gota',
+    GRABAR: 'grabar',
     LUNA: 'luna',
     MAS: 'mas',
+    MEMORIA: 'memoria',
     MICROFONO: 'microfono',
+    MICROFONO_SILENCIADO: 'microfono-silenciado',
     NOTA: 'nota',
     PAUSA: 'pausa',
+    PROCESADOR: 'procesador',
     RAYO: 'rayo',
+    REINICIAR: 'reiniciar',
     REPRODUCIR: 'reproducir',
     RESPONDER: 'responder',
+    RUIDO_ADAPTATIVO: 'ruido-adaptativo',
+    RUIDO_APAGADO: 'ruido-apagado',
+    RUIDO_CANCELACION: 'ruido-cancelacion',
+    RUIDO_TRANSPARENCIA: 'ruido-transparencia',
     SIGUIENTE: 'siguiente',
+    SUBIDA: 'subida',
+    SUSPENDER: 'suspender',
+    TELEFONO: 'telefono',
     TEMPORIZADOR: 'temporizador',
+    TERMOMETRO: 'termometro',
+    VIENTO: 'viento',
     VOLUMEN: 'volumen',
     VOLUMEN_SILENCIADO: 'volumen-silenciado',
+    CABLE: 'cable',
+    CELULAR: 'celular',
+    IMPRESORA: 'impresora',
+    MAYUSCULAS: 'mayusculas',
+    OJO: 'ojo',
+    PANTALLA: 'pantalla',
+    TERMINAL: 'terminal',
+    USB: 'usb',
+    WIFI: 'wifi',
 });
 
 /**
@@ -61,4 +100,15 @@ export function cambiarIcono(elemento, nombre) {
             elemento.classList.remove(clase);
     }
     elemento.classList.add(`isla-icono-${nombre}`);
+}
+
+const ICONO_POR_FORMA = Object.freeze({pro: ICONOS.AIRPODS_PRO, max: ICONOS.AIRPODS_MAX});
+
+/**
+ * Icono para unos audífonos: Pro con almohadilla, de diadema o los de siempre.
+ * @param {object|null} modelo - De nucleo/dominio/airpods.js (o null).
+ * @returns {string} Uno de ICONOS.
+ */
+export function iconoDeAudifonos(modelo) {
+    return ICONO_POR_FORMA[modelo?.forma] ?? ICONOS.AURICULARES;
 }

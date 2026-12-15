@@ -13,23 +13,68 @@
  *                       ( ▶ )
  *
  * Solo reproducir/pausa: un audio no tiene anterior ni siguiente.
+ *
+ * Extras de la música:
+ *   - Con más de un reproductor con música, arriba a la derecha salen sus iconos: el que se
+ *     ve lleva un aro y el que suena un punto verde. Tocar uno lo muestra.
+ *   - Los botones y la barra toman el color de la portada (en los estilos que lo usan).
+ *   - A la derecha de la barra va lo que falta de la canción ("-2:19").
+ *   - Con "Letras de las canciones" encendido, la línea que suena va sobre la barra. La
+ *     letra se pide solo mientras la página está a la vista; la línea cambia con la consulta
+ *     de posición y, entre consulta y consulta, con un temporizador de una sola vez.
+ *   - La barra sigue el ajuste "Barra de la canción".
  */
 
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
+import Pango from 'gi://Pango';
 import St from 'gi://St';
 
-import {INTERVALO_PROGRESO_MS, TIPOS_PISTA} from '../../constantes.js';
+import {AJUSTES, ajuste} from '../../ajustes.js';
+import {ESTILOS_BARRA_MUSICA, INTERVALO_PROGRESO_MS, TIPOS_PISTA} from '../../constantes.js';
 import {registrarDepuracion, protegido} from '../../registro.js';
 import {ICONOS, iconoDeAplicacion, iconoDeAppDeAudio} from '../iconos.js';
-import {colorDeAcento} from '../../../nucleo/presentacion/tinte.js';
+import {colorDeAcento, cssRgba} from '../../../nucleo/presentacion/tinte.js';
+import {claveDeLetra, lineaEn, sePuedeBuscar} from '../../../nucleo/dominio/letras.js';
 import {deslizarEntrada, latir, detenerLatido, agregarEfectoPulsacion} from '../animaciones.js';
 import {Caratula} from '../componentes/caratula.js';
 import {crearEsqueleto} from '../componentes/esqueleto.js';
 import {Onda} from '../componentes/onda.js';
 import {BarraProgreso} from '../componentes/barraProgreso.js';
 import {BotonControl} from '../componentes/botonControl.js';
+
+/**
+ * El logo de un reproductor, centrado, con el punto de "suena" en la esquina de abajo a la
+ * derecha (CSS: .isla-musica-fuente-capas). Se colocan al repartir el tamaño.
+ */
+const CapasFuente = GObject.registerClass(
+class CapasFuente extends St.Widget {
+    _init(logo, punto) {
+        super._init({style_class: 'isla-musica-fuente-capas'});
+        this._logo = logo;
+        this._punto = punto;
+        this.add_child(logo);
+        this.add_child(punto);
+    }
+
+    vfunc_allocate(caja) {
+        this.set_allocation(caja);
+        const ancho = caja.get_width();
+        const alto = caja.get_height();
+        const colocar = (actor, x, y) => {
+            const [, anchoActor] = actor.get_preferred_width(-1);
+            const [, altoActor] = actor.get_preferred_height(-1);
+            const sitio = new Clutter.ActorBox();
+            const [px, py] = [x(anchoActor), y(altoActor)];
+            sitio.set_origin(Math.round(px), Math.round(py));
+            sitio.set_size(anchoActor, altoActor);
+            actor.allocate(sitio);
+        };
+        colocar(this._logo, a => (ancho - a) / 2, a => (alto - a) / 2);
+        colocar(this._punto, a => ancho - a + 1, a => alto - a + 1);
+    }
+});
 
 export const PaginaMusica = GObject.registerClass(
 class PaginaMusica extends St.BoxLayout {
@@ -48,8 +93,19 @@ class PaginaMusica extends St.BoxLayout {
         this._activa = false;
         this._idProgreso = 0;
         this._latiendo = false;
+        /** Letra de la canción que se muestra: {clave, lineas|null, indice}. */
+        this._letra = null;
+        this._idLinea = 0;
 
         this._construirCabecera();
+
+        this._lineaLetra = new St.Label({
+            style_class: 'isla-musica-letra',
+            x_align: Clutter.ActorAlign.CENTER,
+            visible: false,
+        });
+        this._lineaLetra.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+        this.add_child(this._lineaLetra);
 
         // Clic en la barra → saltar a ese punto de la canción.
         this._progreso = new BarraProgreso(fraccion => {
@@ -62,6 +118,7 @@ class PaginaMusica extends St.BoxLayout {
 
         this.connect('destroy', () => {
             this._detenerProgreso();
+            this._detenerLinea();
             this._sincronizarLatido(false);
         });
     }
@@ -121,8 +178,18 @@ class PaginaMusica extends St.BoxLayout {
         this._botonCaratula.connect('clicked', protegido('música: mostrar reproductor (portada)', () => this._acciones.mostrarReproductor()));
         agregarEfectoPulsacion(this._botonCaratula);
 
+        // Varios reproductores con música: un icono por cada uno.
+        this._fuentes = new St.BoxLayout({
+            style_class: 'isla-musica-fuentes',
+            y_align: Clutter.ActorAlign.START,
+            visible: false,
+        });
+        /** Reproductores de los iconos ("bus|bus"), para rehacerlos solo si cambian. */
+        this._claveFuentes = '';
+
         fila.add_child(this._botonCaratula);
         fila.add_child(this._botonTextos);
+        fila.add_child(this._fuentes);
         fila.add_child(this._onda);
         this.add_child(fila);
     }
@@ -162,6 +229,7 @@ class PaginaMusica extends St.BoxLayout {
         this._pista = pista;
         if (!pista) {
             this._detenerProgreso();
+            this._sincronizarLetra();
             this._sincronizarLatido(false);
             return;
         }
@@ -205,6 +273,9 @@ class PaginaMusica extends St.BoxLayout {
         const acento = audio ? null : colorDeAcento(pista.colorPortada ?? null);
         this._onda.establecerColor(acento);
         this._progreso.establecerColor(acento);
+        const colorIconos = acento ? cssRgba(acento) : null;
+        for (const boton of [this._botonAnterior, this._botonAlternar, this._botonSiguiente])
+            boton.establecerColorIcono(colorIconos);
         this._botonAlternar.establecerIcono(pista.reproduciendo ? ICONOS.PAUSA : ICONOS.REPRODUCIR);
         this._botonAlternar.establecerHabilitado(pista.puedeAlternar);
         this._botonAnterior.establecerHabilitado(pista.puedeAnterior);
@@ -212,6 +283,9 @@ class PaginaMusica extends St.BoxLayout {
         this._botonTextos.reactive = pista.puedeMostrar;
         this._botonCaratula.reactive = pista.puedeMostrar;
 
+        this._mostrarFuentes(audio || cargando ? [] : pista.fuentes ?? [], pista.indiceFuente ?? 0);
+
+        this._progreso.establecerEstiloBarra(ajuste(AJUSTES.ESTILO_BARRA_MUSICA) ?? ESTILOS_BARRA_MUSICA.FINA);
         this._progreso.visible = !cargando && pista.duracionUs > 0;
         this._progreso.establecerBuscable(Boolean(pista.puedeBuscar));
         if (pistaNueva && !cargando) {
@@ -221,7 +295,55 @@ class PaginaMusica extends St.BoxLayout {
         }
 
         this._sincronizarProgreso();
+        this._sincronizarLetra();
         this._sincronizarLatido(cargando && this._activa);
+    }
+
+    /**
+     * Los iconos de los reproductores. Se rehacen solo si cambia la lista; si no, solo se
+     * mueven el aro (el que se ve) y el punto verde (los que suenan).
+     * @param {Array<{nombreBus: string, aplicacion: string, entradaEscritorio: string|null,
+     *   reproduciendo: boolean}>} fuentes
+     * @param {number} indice - El que se ve.
+     */
+    _mostrarFuentes(fuentes, indice) {
+        this._fuentes.visible = fuentes.length > 1;
+        const clave = fuentes.map(fuente => fuente.nombreBus).join('|');
+        if (clave !== this._claveFuentes) {
+            this._claveFuentes = clave;
+            this._fuentes.destroy_all_children();
+            for (const fuente of fuentes)
+                this._fuentes.add_child(this._crearIconoFuente(fuente));
+        }
+        this._fuentes.get_children().forEach((boton, i) => {
+            if (i === indice)
+                boton.add_style_class_name('elegida');
+            else
+                boton.remove_style_class_name('elegida');
+            const punto = boton.child.get_children().find(hijo => hijo.name === 'punto');
+            if (punto)
+                punto.visible = Boolean(fuentes[i]?.reproduciendo);
+        });
+    }
+
+    /** Un icono redondo de reproductor; sin logo, la inicial de la app. */
+    _crearIconoFuente({nombreBus, aplicacion, entradaEscritorio}) {
+        const gicon = iconoDeAplicacion(aplicacion, entradaEscritorio);
+        // El logo (o la inicial) con el punto de "suena" encima, en la esquina.
+        const logo = gicon
+            ? new St.Icon({gicon, style_class: 'isla-musica-fuente-icono'})
+            : new St.Label({text: (aplicacion || '?').charAt(0).toUpperCase(), style_class: 'isla-musica-fuente-inicial'});
+        const punto = new St.Widget({style_class: 'isla-musica-fuente-punto', name: 'punto', visible: false});
+        const capas = new CapasFuente(logo, punto);
+        const boton = new St.Button({
+            style_class: 'isla-musica-fuente',
+            child: capas,
+            can_focus: true,
+            accessible_name: `Ver ${aplicacion}`,
+        });
+        boton.connect('clicked', protegido('música: elegir reproductor', () => this._acciones.elegirFuente(nombreBus)));
+        agregarEfectoPulsacion(boton);
+        return boton;
     }
 
     /**
@@ -236,6 +358,7 @@ class PaginaMusica extends St.BoxLayout {
         const cargando = Boolean(this._pista?.cargando);
         this._onda.establecerActiva(activa && !cargando && Boolean(this._pista?.reproduciendo));
         this._sincronizarProgreso();
+        this._sincronizarLetra();
         this._sincronizarLatido(activa && cargando);
     }
 
@@ -288,11 +411,96 @@ class PaginaMusica extends St.BoxLayout {
 
         try {
             const posicion = await this._acciones.obtenerPosicion();
-            if (this._pista === pista && posicion !== null)
+            if (this._pista === pista && posicion !== null) {
                 this._progreso.establecerPosicion(posicion, conAnimacion);
+                this._mostrarLineaEn(posicion / 1000);
+            }
         } catch (error) {
             // Algunos reproductores no exponen Position: la barra se queda como está.
             registrarDepuracion(`No se pudo leer la posición: ${error.message}`);
+        }
+    }
+
+    // ───────────────────────── Letra ─────────────────────────
+
+    /**
+     * La fila de la letra se ve (con su alto fijo) mientras el ajuste está encendido y la
+     * canción se puede buscar; así la isla no cambia de alto cuando llega la letra.
+     */
+    _sincronizarLetra() {
+        const pista = this._pista;
+        const usar = Boolean(ajuste(AJUSTES.LETRAS_CANCIONES)) && pista?.tipo !== TIPOS_PISTA.AUDIO &&
+            !pista?.cargando && sePuedeBuscar(pista);
+        this._lineaLetra.visible = usar;
+        if (!usar) {
+            this._detenerLinea();
+            if (!pista || pista.tipo === TIPOS_PISTA.AUDIO || !ajuste(AJUSTES.LETRAS_CANCIONES))
+                this._letra = null;
+            return;
+        }
+        const clave = claveDeLetra(pista);
+        if (this._letra?.clave === clave)
+            return;
+        this._detenerLinea();
+        this._letra = null;
+        this._ponerLinea('♪', true);
+        // Solo se pide mirando la página (si no, nada sale a internet).
+        if (!this._activa)
+            return;
+        this._letra = {clave, lineas: null, indice: -2};
+        this._acciones.obtenerLetras(pista).then(protegido('música: letra recibida', letra => {
+            if (this._letra?.clave !== clave)
+                return;
+            this._letra.lineas = letra?.lineas ?? null;
+            if (!this._letra.lineas)
+                this._ponerLinea('Sin letra para esta canción', true);
+            else
+                this._consultarPosicion(false);
+        })).catch(error => registrarDepuracion(`Letra no disponible: ${error.message}`));
+    }
+
+    /**
+     * Muestra la línea que suena en `ms` y prepara el cambio a la siguiente si llega
+     * antes de la próxima consulta de posición.
+     * @param {number} ms
+     */
+    _mostrarLineaEn(ms) {
+        const lineas = this._letra?.lineas;
+        if (!lineas || !this._lineaLetra.visible)
+            return;
+        const indice = lineaEn(lineas, ms);
+        if (indice !== this._letra.indice) {
+            this._letra.indice = indice;
+            this._ponerLinea(indice >= 0 && lineas[indice].texto ? lineas[indice].texto : '♪', false);
+        }
+        this._detenerLinea();
+        const siguiente = lineas[indice + 1];
+        const falta = siguiente ? siguiente.ms - ms : Infinity;
+        if (this._pista?.reproduciendo && falta > 0 && falta < INTERVALO_PROGRESO_MS) {
+            this._idLinea = GLib.timeout_add(GLib.PRIORITY_DEFAULT, Math.ceil(falta), () => {
+                this._idLinea = 0;
+                protegido('música: siguiente línea de la letra', () => this._mostrarLineaEn(siguiente.ms))();
+                return GLib.SOURCE_REMOVE;
+            });
+        }
+    }
+
+    _ponerLinea(texto, apagada) {
+        if (apagada)
+            this._lineaLetra.add_style_class_name('apagada');
+        else
+            this._lineaLetra.remove_style_class_name('apagada');
+        if (this._lineaLetra.text === texto)
+            return;
+        this._lineaLetra.text = texto;
+        if (this._activa)
+            deslizarEntrada(this._lineaLetra, {desde: 10});
+    }
+
+    _detenerLinea() {
+        if (this._idLinea) {
+            GLib.source_remove(this._idLinea);
+            this._idLinea = 0;
         }
     }
 });

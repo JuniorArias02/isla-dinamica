@@ -42,6 +42,14 @@ class BotonControl extends St.Button {
     }
 
     /**
+     * Color del icono (el de la canción, con los estilos que lo usan). null = el del CSS.
+     * @param {string|null} css - Ej. "rgba(255, 140, 60, 1)".
+     */
+    establecerColorIcono(css) {
+        this._icono.style = css ? `color: ${css};` : null;
+    }
+
+    /**
      * Cambia el icono con un giro rápido (ej. reproducir ↔ pausa).
      * @param {string} nombreIcono - Uno de ICONOS.
      */

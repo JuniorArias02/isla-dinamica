@@ -1,0 +1,202 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-FileCopyrightText: 2026 JuniorArias02 */
+
+/*
+ * Estilo Sólido (ver modulos/ui/estilos/estilos.js).
+ *
+ * Material oscuro y plano, con profundidad: el fondo es un poco más claro arriba y más
+ * oscuro abajo, con un filo apenas visible y una sombra suave debajo. Sin vidrio ni brillos.
+ * La música lo tiñe con un lavado del color de la portada (CapaTinte), más presente arriba.
+ *
+ * Todas sus reglas cuelgan de la clase `isla-solido`, que está en las raíces (cápsula,
+ * tarjeta, vista abierta y las ventanitas) con este estilo elegido. Cada tema de color
+ * añade su clase `isla-tema-<tema>` (ajuste "Tema"); Obsidiana es el de las reglas base.
+ * La base (y el estilo "Negro clásico") está en stylesheet.css.
+ */
+
+/* ═════════════════════ Material ═════════════════════ */
+
+/* ───── Cápsula, círculo y asomo ───── */
+
+.isla-solido .isla-pildora,
+.isla-solido .isla-burbuja,
+.isla-solido .isla-asomo-ventana {
+    background-gradient-direction: vertical;
+    background-gradient-start: #18181b;
+    background-gradient-end: #09090b;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    /* Sin sombra: con fondo en degradado, St la dibuja cuadrada aunque la forma sea redonda. */
+    box-shadow: none;
+}
+
+#panel .panel-button.isla-boton-panel.isla-solido:hover .isla-pildora,
+#panel .panel-button.isla-boton-panel.isla-solido:hover .isla-asomo-ventana,
+#panel .panel-button.isla-boton-panel.isla-solido .isla-burbuja:hover {
+    border-color: rgba(255, 255, 255, 0.20);
+}
+
+/* La copia de dentro del asomo no lleva fondo: lo pone su ventana. */
+.isla-solido .isla-pildora.isla-pildora-previa {
+    background-gradient-direction: none;
+    background-color: transparent;
+    border-width: 0;
+    box-shadow: none;
+}
+
+/* Llamada que suena (círculo): verde. */
+.isla-solido .isla-burbuja.llamada {
+    background-gradient-start: #3ddc68;
+    background-gradient-end: #1fa94a;
+    border-color: rgba(255, 255, 255, 0.24);
+}
+
+/* ───── Isla abierta, alertas y ventanitas ───── */
+
+.isla-solido.isla-tarjeta-flotante,
+.isla-solido .isla-evento-panel {
+    background-gradient-direction: vertical;
+    background-gradient-start: #161618;
+    background-gradient-end: #08080a;
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    /* Sin sombra (ver la cápsula): el borde basta para separarla del fondo. */
+    box-shadow: none;
+}
+
+/* El color de la canción: láminas con la forma de la isla. */
+.isla-solido .isla-tinte-lamina {
+    border-radius: 999px;
+}
+
+.isla-solido .isla-tinte-portada.tarjeta .isla-tinte-lamina {
+    border-radius: 36px;
+}
+
+/* ═════════════════════ Temas de color ═════════════════════ */
+
+/* Grafito: gris neutro. */
+.isla-solido.isla-tema-grafito .isla-pildora,
+.isla-solido.isla-tema-grafito .isla-burbuja,
+.isla-solido.isla-tema-grafito .isla-asomo-ventana,
+.isla-solido.isla-tema-grafito.isla-tarjeta-flotante,
+.isla-solido.isla-tema-grafito .isla-evento-panel {
+    background-gradient-start: #2c2c30;
+    background-gradient-end: #1b1b1e;
+}
+
+/* Pizarra: gris azulado. */
+.isla-solido.isla-tema-pizarra .isla-pildora,
+.isla-solido.isla-tema-pizarra .isla-burbuja,
+.isla-solido.isla-tema-pizarra .isla-asomo-ventana,
+.isla-solido.isla-tema-pizarra.isla-tarjeta-flotante,
+.isla-solido.isla-tema-pizarra .isla-evento-panel {
+    background-gradient-start: #252d38;
+    background-gradient-end: #141920;
+}
+
+/* Nord: la noche polar de la paleta Nord. */
+.isla-solido.isla-tema-nord .isla-pildora,
+.isla-solido.isla-tema-nord .isla-burbuja,
+.isla-solido.isla-tema-nord .isla-asomo-ventana,
+.isla-solido.isla-tema-nord.isla-tarjeta-flotante,
+.isla-solido.isla-tema-nord .isla-evento-panel {
+    background-gradient-start: #3b4252;
+    background-gradient-end: #2a303b;
+}
+
+/* Bosque: verde profundo. */
+.isla-solido.isla-tema-bosque .isla-pildora,
+.isla-solido.isla-tema-bosque .isla-burbuja,
+.isla-solido.isla-tema-bosque .isla-asomo-ventana,
+.isla-solido.isla-tema-bosque.isla-tarjeta-flotante,
+.isla-solido.isla-tema-bosque .isla-evento-panel {
+    background-gradient-start: #17291f;
+    background-gradient-end: #0a1510;
+}
+
+/* Espresso: marrón cálido. */
+.isla-solido.isla-tema-espresso .isla-pildora,
+.isla-solido.isla-tema-espresso .isla-burbuja,
+.isla-solido.isla-tema-espresso .isla-asomo-ventana,
+.isla-solido.isla-tema-espresso.isla-tarjeta-flotante,
+.isla-solido.isla-tema-espresso .isla-evento-panel {
+    background-gradient-start: #2d211b;
+    background-gradient-end: #17100c;
+}
+
+/* Ciruela: malva apagado. */
+.isla-solido.isla-tema-ciruela .isla-pildora,
+.isla-solido.isla-tema-ciruela .isla-burbuja,
+.isla-solido.isla-tema-ciruela .isla-asomo-ventana,
+.isla-solido.isla-tema-ciruela.isla-tarjeta-flotante,
+.isla-solido.isla-tema-ciruela .isla-evento-panel {
+    background-gradient-start: #2e2233;
+    background-gradient-end: #18121b;
+}
+
+/* ═════════════════════ Botones y tarjetas internas ═════════════════════ */
+
+/* Controles de la música (y los demás botones redondos): círculos oscuros. */
+.isla-solido .isla-boton-control {
+    background-color: rgba(255, 255, 255, 0.07);
+    padding: 10px;
+}
+
+.isla-solido .isla-boton-control:hover,
+.isla-solido .isla-boton-control:focus {
+    background-color: rgba(255, 255, 255, 0.14);
+}
+
+.isla-solido .isla-boton-control .isla-icono-control {
+    icon-size: 20px;
+}
+
+/* Reproducir/pausa: el círculo más grande, con el icono blanco. */
+.isla-solido .isla-boton-principal {
+    background-color: rgba(255, 255, 255, 0.12);
+    color: #ffffff;
+    padding: 15px;
+}
+
+.isla-solido .isla-boton-principal:hover,
+.isla-solido .isla-boton-principal:focus {
+    background-color: rgba(255, 255, 255, 0.20);
+}
+
+.isla-solido .isla-boton-principal .isla-icono-control {
+    icon-size: 24px;
+}
+
+.isla-solido .isla-boton-principal:insensitive {
+    background-color: rgba(255, 255, 255, 0.06);
+    color: rgba(255, 255, 255, 0.35);
+}
+
+/* Reproducir un audio de WhatsApp: sigue verde. */
+.isla-solido .isla-pagina-audio .isla-boton-principal {
+    background-color: #25d366;
+}
+
+.isla-solido .isla-pagina-audio .isla-boton-principal:hover {
+    background-color: #3be27a;
+}
+
+.isla-solido .isla-musica-controles {
+    spacing: 22px;
+}
+
+/* Barra de la canción: canal más suave. */
+.isla-solido .isla-barra-progreso {
+    background-color: rgba(255, 255, 255, 0.12);
+}
+
+/* Tarjetas internas, filas y cajas: un gris apenas más claro que el fondo. */
+.isla-solido .isla-baldosa,
+.isla-solido .isla-fila-dispositivo,
+.isla-solido .isla-fila-notificacion {
+    background-color: rgba(255, 255, 255, 0.06);
+}
+
+.isla-solido .isla-calendario-boton:hover,
+.isla-solido .isla-musica-boton-textos:hover {
+    background-color: rgba(255, 255, 255, 0.05);
+}

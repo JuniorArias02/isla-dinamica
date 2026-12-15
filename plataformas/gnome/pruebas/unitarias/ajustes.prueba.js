@@ -8,7 +8,7 @@
 import GLib from 'gi://GLib';
 
 import {ejecutar, prueba, igual} from '../utilidades.js';
-import {AJUSTES, ARRASTRE_CAPSULA, ESTILOS_ISLA, ajuste} from '../../modulos/ajustes.js';
+import {AJUSTES, ARRASTRE_CAPSULA, ESTILOS_BARRA_MUSICA, ESTILOS_ISLA, MOVIMIENTOS, TEMAS_ISLA, ajuste} from '../../modulos/ajustes.js';
 
 const RUTA_ESQUEMA = GLib.Uri.resolve_relative(import.meta.url,
     '../../schemas/org.gnome.shell.extensions.isla-dinamica.gschema.xml', GLib.UriFlags.NONE);
@@ -24,6 +24,9 @@ function leerEsquema() {
             claves[nombre] = textoDefecto === 'true';
         else if (tipo === 's')
             claves[nombre] = textoDefecto.replace(/^'|'$/g, '');
+        else if (tipo.startsWith('a'))
+            claves[nombre] = GLib.Variant.parse(new GLib.VariantType(tipo),
+                textoDefecto.replaceAll('&lt;', '<').replaceAll('&gt;', '>'), null, null).deepUnpack();
         else
             claves[nombre] = Number(textoDefecto);
     }
@@ -58,5 +61,15 @@ ejecutar('Ajustes', async () => {
     await prueba('el estilo de la isla por defecto es Liquid Glass y sus valores son los del esquema', () => {
         igual(ajuste(AJUSTES.ESTILO_ISLA), ESTILOS_ISLA.CRISTAL);
         igual(opcionesDe(AJUSTES.ESTILO_ISLA), Object.values(ESTILOS_ISLA).sort());
+    });
+
+    await prueba('los temas y los movimientos son los del esquema', () => {
+        igual(opcionesDe(AJUSTES.TEMA_ISLA), Object.values(TEMAS_ISLA).sort());
+        igual(opcionesDe(AJUSTES.MOVIMIENTO_ISLA), Object.values(MOVIMIENTOS).sort());
+        igual(opcionesDe(AJUSTES.ESTILO_BARRA_MUSICA), Object.values(ESTILOS_BARRA_MUSICA).sort());
+    });
+
+    await prueba('las letras de las canciones vienen apagadas (envían datos a LRCLIB)', () => {
+        igual(ajuste(AJUSTES.LETRAS_CANCIONES), false);
     });
 });

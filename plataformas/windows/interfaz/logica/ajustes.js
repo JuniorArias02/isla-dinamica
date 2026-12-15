@@ -13,9 +13,9 @@
  */
 
 import {registrarAviso} from '../nucleo/registro.js';
-import {AJUSTES_COMUNES, ESTILOS_ISLA, POR_DEFECTO_COMUNES} from '../nucleo/ajustes.js';
+import {AJUSTES_COMUNES, ESTILOS_ISLA, FORMAS_ISLA, POR_DEFECTO_COMUNES, TEMAS_ISLA} from '../nucleo/ajustes.js';
 
-export {ESTILOS_ISLA};
+export {ESTILOS_ISLA, FORMAS_ISLA, TEMAS_ISLA};
 
 const PREFIJO_ALMACEN = 'isla-dinamica:';
 
@@ -31,6 +31,10 @@ export const AJUSTES = Object.freeze({
     SOLO_EN_LA_ISLA: 'avisos-solo-en-la-isla',
     /** Responder WhatsApp desde la isla (con el complemento del navegador). Experimental. */
     RESPONDER_DESDE_LA_ISLA: 'responder-desde-la-isla',
+    /** Atajo que abre y cierra la isla ("Win+Alt+I"; "" = sin atajo). Ver logica/atajo.js. */
+    ATAJO_ABRIR: 'atajo-abrir',
+    /** Atajo que guarda lo copiado en la bandeja ("Win+Alt+B"; "" = sin atajo). */
+    ATAJO_BANDEJA: 'atajo-bandeja',
 });
 
 const POR_DEFECTO = Object.freeze({
@@ -42,6 +46,10 @@ const POR_DEFECTO = Object.freeze({
     [AJUSTES.SOLO_EN_LA_ISLA]: true,
     // Apagado: en Windows todavía no se confirmó que funcione (se enciende en Ajustes).
     [AJUSTES.RESPONDER_DESDE_LA_ISLA]: false,
+    // Como Super + Alt + I en Ubuntu.
+    [AJUSTES.ATAJO_ABRIR]: 'Win+Alt+I',
+    // Como Super + Alt + B en Ubuntu.
+    [AJUSTES.ATAJO_BANDEJA]: 'Win+Alt+B',
 });
 
 /** @type {Map<string, Set<Function>>} */

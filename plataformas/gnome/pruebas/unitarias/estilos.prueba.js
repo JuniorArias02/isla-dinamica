@@ -11,6 +11,7 @@ import GLib from 'gi://GLib';
 import {ejecutar, prueba, igual, verdadero} from '../utilidades.js';
 import {ESTILOS_ISLA} from '../../modulos/ajustes.js';
 import {DEFINICIONES_ESTILOS, definicionDe} from '../../modulos/ui/estilos/estilos.js';
+import {RECETAS_VIDRIO, TIPOS_VIDRIO} from '../../modulos/constantes.js';
 
 
 ejecutar('Estilos', async () => {
@@ -28,6 +29,16 @@ ejecutar('Estilos', async () => {
         verdadero(definicionDe(ESTILOS_ISLA.CRISTAL).colorDeLaPortada, 'Liquid Glass usa el color de la portada');
         verdadero(!definicionDe(ESTILOS_ISLA.CLASICO).colorDeLaPortada && !definicionDe(ESTILOS_ISLA.CLASICO).vidrio,
             'el negro clásico no usa vidrio ni color');
+    });
+
+    await prueba('Agua: vidrio propio sobre las reglas del Liquid Glass, y cada vidrio tiene receta', () => {
+        const agua = definicionDe(ESTILOS_ISLA.AGUA);
+        igual(agua.vidrio, TIPOS_VIDRIO.AGUA);
+        verdadero(agua.clase.split(' ').includes('isla-cristal'), 'Agua reutiliza cristal.css');
+        for (const {vidrio} of Object.values(DEFINICIONES_ESTILOS)) {
+            if (vidrio)
+                verdadero(Boolean(RECETAS_VIDRIO[vidrio]), `falta la receta del vidrio "${vidrio}"`);
+        }
     });
 
 });

@@ -6,12 +6,15 @@
  * crea las piezas y las conecta, sin lógica propia.
  *
  *   PanelEvento (ui) ──agregar/borrar──▶ servicios/recordatorios.js ──ajuste EVENTOS──▶ la isla
+ *                    ──"Contar días"──▶ ajuste CUENTAS_REGRESIVAS ──▶ la página Calendario
  *
  * El día llega en la dirección (`evento.html?dia=2026-11-30`). Si la ventana ya estaba
  * abierta, la parte nativa llama a `window.islaElegirDia('2026-11-30')`.
  */
 
 import {fijarDestinoRegistro, protegido, registrarError, registrarInfo} from './nucleo/registro.js';
+import {agregarCuentaRegresiva} from './nucleo/dominio/cuentaRegresiva.js';
+import {AJUSTES, ajuste, guardarAjuste} from './logica/ajustes.js';
 import {AjustesCompartidos} from './servicios/ajustesCompartidos.js';
 import {agregarEvento, borrarEvento} from './servicios/recordatorios.js';
 import {crearDestinoRegistro} from './servicios/plataforma.js';
@@ -27,9 +30,13 @@ async function iniciar() {
     await new AjustesCompartidos().iniciar();
     const dia = textoADia(new URLSearchParams(location.search).get('dia')) ?? new Date();
     const panel = new PanelEvento({
-        agregar: evento => {
+        agregar: (evento, {cuentaRegresiva = false} = {}) => {
             agregarEvento(evento);
-            registrarInfo(`Evento creado${evento.avisoMs === null ? '' : ' con aviso'}.`);
+            if (cuentaRegresiva) {
+                guardarAjuste(AJUSTES.CUENTAS_REGRESIVAS,
+                    agregarCuentaRegresiva(ajuste(AJUSTES.CUENTAS_REGRESIVAS), evento, new Date()));
+            }
+            registrarInfo(`Evento creado${evento.avisoMs === null ? '' : ' con aviso'}${cuentaRegresiva ? ' y cuenta regresiva' : ''}.`);
         },
         borrar: id => {
             borrarEvento(id);

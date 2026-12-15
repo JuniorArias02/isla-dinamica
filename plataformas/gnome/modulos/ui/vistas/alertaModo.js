@@ -4,8 +4,8 @@
 /**
  * AlertaModo — aviso breve al activar o desactivar un modo del sistema.
  *
- *   [luna]  No molestar        [avión]  Modo avión
- *         Activado                  Desactivado
+ *   [luna]  No molestar        [avión]  Modo avión        [⇧]  Mayúsculas
+ *         Activado                  Desactivado              Activadas
  *
  * El círculo del icono toma el color del modo cuando se activa (morado para
  * "No molestar", naranja para el modo avión) y queda gris al desactivarse.
@@ -23,6 +23,7 @@ import {aparecerConRebote, deslizarEntrada} from '../animaciones.js';
 const PRESENTACION = Object.freeze({
     [MODOS.NO_MOLESTAR]: {titulo: 'No molestar', icono: ICONOS.LUNA, clase: 'no-molestar'},
     [MODOS.AVION]: {titulo: 'Modo avión', icono: ICONOS.AVION, clase: 'avion'},
+    [MODOS.MAYUSCULAS]: {titulo: 'Mayúsculas', icono: ICONOS.MAYUSCULAS, clase: 'mayusculas', femenino: true},
 });
 
 export const AlertaModo = GObject.registerClass(
@@ -57,7 +58,8 @@ class AlertaModo extends St.BoxLayout {
         const presentacion = PRESENTACION[modo] ?? PRESENTACION[MODOS.NO_MOLESTAR];
         this._icono.gicon = icono(presentacion.icono);
         this._titulo.text = presentacion.titulo;
-        this._estado.text = activo ? 'Activado' : 'Desactivado';
+        const final = presentacion.femenino ? 'as' : 'o';
+        this._estado.text = `${activo ? 'Activad' : 'Desactivad'}${final}`;
 
         if (this._claseActual)
             this.remove_style_class_name(this._claseActual);

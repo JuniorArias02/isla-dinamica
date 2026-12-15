@@ -5,8 +5,9 @@
  * PaginaClima — el clima de la ciudad elegida (misma página en Windows y Ubuntu):
  *
  *   Medellín                       Actualizado hace 5 min
- *   ☀  24°   Soleado
- *            Máx 27° · Mín 16°
+ *   ☀  24°   Soleado              [≋ Viento   11 km/h ↗]
+ *            Máx 27° · Mín 16°   [🌡 Sensación      25°]
+ *                                 [💧 Humedad       68 %]
  *   Ahora   15:00   16:00   17:00   18:00
  *    ☀       ⛅      🌧      🌧      ☁
  *   24°     25°     22°     21°     20°
@@ -18,9 +19,30 @@
 import {crear, crearBoton, mostrar, ponerTexto} from '../dom.js';
 import {Esqueleto} from '../componentes/esqueleto.js';
 import {cambiarIconoClima, iconoClima} from '../componentes/iconoClima.js';
-import {formatearTemperatura} from '../../nucleo/dominio/clima.js';
+import {formatearHumedad, formatearTemperatura, formatearViento} from '../../nucleo/dominio/clima.js';
+import {ICONOS, icono} from '../iconos.js';
 import {CLIMA, ESTADOS_CLIMA} from '../../logica/constantes.js';
 import {formatearHace} from '../../nucleo/presentacion/formato.js';
+
+/** Una tarjeta de dato (viento, sensación, humedad): icono, nombre y valor. */
+class Dato {
+    /**
+     * @param {string} nombreIcono - De ICONOS.
+     * @param {string} nombre
+     */
+    constructor(nombreIcono, nombre) {
+        this._valor = crear('span', 'isla-clima-dato-valor');
+        this.elemento = crear('div', 'isla-tarjeta isla-clima-dato', [
+            icono(nombreIcono, 'isla-clima-dato-icono'),
+            crear('div', 'isla-clima-dato-textos', [crear('span', 'isla-clima-dato-nombre', [nombre]), this._valor]),
+        ]);
+    }
+
+    /** @param {string} texto */
+    establecer(texto) {
+        ponerTexto(this._valor, texto);
+    }
+}
 
 /** Una columna de la fila de horas. */
 class ColumnaHora {
@@ -59,6 +81,13 @@ export class PaginaClima {
             crear('div', 'isla-clima-resumen', [this._descripcion, this._extremos, this._esqueletoDescripcion.elemento]),
         ]);
 
+        // Detalles (derecha): viento, sensación y humedad, como en Ubuntu.
+        this._viento = new Dato(ICONOS.VIENTO, 'Viento');
+        this._sensacion = new Dato(ICONOS.TERMOMETRO, 'Sensación');
+        this._humedad = new Dato(ICONOS.GOTA, 'Humedad');
+        this._detalles = crear('div', 'isla-clima-detalles',
+            [this._viento, this._sensacion, this._humedad].map(dato => dato.elemento));
+
         this._columnas = Array.from({length: CLIMA.HORAS_PRONOSTICO}, () => new ColumnaHora());
         this._horas = crear('div', 'isla-clima-horas', this._columnas.map(columna => columna.elemento));
 
@@ -72,7 +101,7 @@ export class PaginaClima {
 
         this.elemento = crear('div', 'isla-pagina isla-pagina-clima', [
             crear('div', 'isla-clima-cabecera', [this._lugar, this._meta]),
-            this._principal,
+            crear('div', 'isla-clima-cuerpo', [this._principal, this._detalles]),
             this._horas,
             this._aviso,
         ]);
@@ -95,6 +124,7 @@ export class PaginaClima {
 
         mostrar(this._principal, Boolean(datos) || cargandoPrimeraVez);
         mostrar(this._horas, Boolean(datos));
+        mostrar(this._detalles, Boolean(datos));
         mostrar(this._aviso, sinLugar || fallaSinDatos);
         this._esqueletoTemperatura.establecerVisible(this._visible && cargandoPrimeraVez);
         this._esqueletoDescripcion.establecerVisible(this._visible && cargandoPrimeraVez);
@@ -118,6 +148,9 @@ export class PaginaClima {
             datos.minima !== null ? `Mín ${formatearTemperatura(datos.minima)}` : null,
         ].filter(Boolean).join(' · ');
         ponerTexto(this._extremos, extremos);
+        this._viento.establecer(formatearViento(datos.viento, datos.direccionViento, clima.unidad));
+        this._sensacion.establecer(formatearTemperatura(datos.sensacion));
+        this._humedad.establecer(formatearHumedad(datos.humedad));
         this._columnas.forEach((columna, i) => columna.actualizar(datos.horas[i] ?? null));
     }
 

@@ -60,10 +60,16 @@
     font-feature-settings: "tnum";
 }
 
-/* Clima junto a la hora (reposo) */
+/* Clima después de la hora (reposo): "12:05 | ☁ 24°" */
 .isla-pildora-clima {
-    spacing: 4px;
-    margin-right: 8px;
+    spacing: 5px;
+}
+
+.isla-pildora-separador {
+    width: 1px;
+    height: 12px;
+    margin-right: 3px;
+    background-color: rgba(255, 255, 255, 0.24);
 }
 
 .isla-pildora-clima-icono {
@@ -217,8 +223,49 @@
     background-color: #000000;
     border-radius: 36px;
     border: 1px solid rgba(255, 255, 255, 0.08);
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.30);
     color: #ffffff;
+}
+
+/* ═════════════════════ Widget de música ═════════════════════ */
+
+/* Abierto: el mismo relleno que la isla abierta (.isla-expandida) */
+.isla-widget-musica-abierto {
+    padding: 20px;
+}
+
+.isla-widget-musica-compacto {
+    padding: 10px 12px 10px 10px;
+    spacing: 8px;
+}
+
+.isla-widget-musica-info {
+    border-radius: 14px;
+}
+
+.isla-widget-musica-info-caja {
+    spacing: 10px;
+}
+
+.isla-caratula-widget {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+}
+
+.isla-caratula-widget .isla-caratula-respaldo {
+    icon-size: 22px;
+}
+
+.isla-widget-musica-titulo {
+    color: #ffffff;
+    font-size: 10.5pt;
+    font-weight: 700;
+}
+
+.isla-widget-musica-artista {
+    color: rgba(255, 255, 255, 0.6);
+    font-size: 9pt;
 }
 
 /* ═════════════════════ Alertas ═════════════════════ */
@@ -263,6 +310,121 @@
     color: rgba(255, 255, 255, 0.45);
 }
 
+.isla-alerta-terminal .isla-terminal-icono-caja {
+    background-color: #30d158;
+}
+
+.isla-alerta-terminal .isla-alerta-icono {
+    color: #000000;
+}
+
+.isla-alerta-terminal .isla-alerta-detalle {
+    color: rgba(255, 255, 255, 0.65);
+}
+
+/* ═════════════════════ Página Apps ═════════════════════ */
+
+.isla-pagina-apps {
+    spacing: 10px;
+}
+
+.isla-apps-filas {
+    spacing: 6px;
+}
+
+.isla-app-boton {
+    border-radius: 16px;
+    padding: 8px 4px 6px;
+}
+
+.isla-app-boton:hover,
+.isla-app-boton:focus {
+    background-color: rgba(255, 255, 255, 0.10);
+}
+
+.isla-app-icono {
+    icon-size: 44px;
+}
+
+.isla-app-nombre {
+    margin-top: 6px;
+    color: rgba(255, 255, 255, 0.85);
+    font-size: 8.5pt;
+}
+
+.isla-apps-vacia {
+    padding: 18px 0;
+    color: rgba(255, 255, 255, 0.55);
+    font-size: 9.5pt;
+}
+
+/* Avisos del equipo (USB, internet, impresora): círculo del color del aviso. */
+.isla-alerta-aviso {
+    spacing: 12px;
+}
+
+.isla-tono-verde .isla-aviso-icono-caja {
+    background-color: #30d158;
+}
+
+.isla-tono-azul .isla-aviso-icono-caja {
+    background-color: #0a84ff;
+}
+
+.isla-tono-naranja .isla-aviso-icono-caja {
+    background-color: #ff9f0a;
+}
+
+.isla-tono-rojo .isla-aviso-icono-caja {
+    background-color: #ff453a;
+}
+
+.isla-tono-verde .isla-alerta-icono,
+.isla-tono-naranja .isla-alerta-icono {
+    color: #000000;
+}
+
+.isla-tono-azul .isla-alerta-icono,
+.isla-tono-rojo .isla-alerta-icono {
+    color: #ffffff;
+}
+
+.isla-alerta-aviso .isla-alerta-detalle {
+    color: rgba(255, 255, 255, 0.65);
+}
+
+.isla-aviso-boton {
+    color: #ffffff;
+    font-size: 9pt;
+    font-weight: 700;
+    border-radius: 999px;
+    padding: 6px 14px;
+    background-color: rgba(255, 255, 255, 0.16);
+}
+
+.isla-aviso-boton:hover,
+.isla-aviso-boton:focus {
+    background-color: rgba(255, 255, 255, 0.26);
+}
+
+.isla-aviso-botones {
+    spacing: 6px;
+}
+
+/* El modo de ahora (Extender / Duplicar). */
+.isla-aviso-boton.activo {
+    color: #000000;
+    background-color: #ffffff;
+}
+
+.isla-alerta-telefono .isla-alerta-detalle {
+    color: #30d158;
+}
+
+.isla-alerta-telefono.baja .isla-alerta-detalle {
+    color: #ff453a;
+}
+
 .isla-alerta-icono-app {
     icon-size: 42px;
 }
@@ -288,6 +450,14 @@
     color: rgba(255, 255, 255, 0.75);
     font-size: 10pt;
     max-height: 2.9em;
+}
+
+/* ═════════════════════ Tarjetas internas ═════════════════════ */
+
+/* Un recuadro suave que agrupa datos dentro de una página (clima, calendario) */
+.isla-baldosa {
+    border-radius: 16px;
+    background-color: rgba(255, 255, 255, 0.08);
 }
 
 /* ═════════════════════ Vista expandida ═════════════════════ */
@@ -346,13 +516,17 @@
 }
 
 .isla-punto {
-    height: 6px;
     border-radius: 3px;
     background-color: rgba(255, 255, 255, 0.25);
 }
 
 .isla-punto-activo {
     background-color: #ffffff;
+}
+
+/* En columna a la derecha (estilos con `puntosVerticales`) */
+.isla-puntos-verticales {
+    spacing: 5px;
 }
 
 /* ───── Audio de un chat (nota de voz de WhatsApp) ───── */
@@ -465,6 +639,37 @@
     background-color: #ffffff;
 }
 
+/* Barra "gruesa": ancha y redonda, como las del centro de control. */
+.isla-zona-barra.barra-gruesa .isla-barra-progreso,
+.isla-zona-barra.barra-gruesa .isla-relleno-progreso,
+.isla-zona-barra.barra-gruesa.buscable:hover .isla-barra-progreso,
+.isla-zona-barra.barra-gruesa.buscable:hover .isla-relleno-progreso {
+    height: 12px;
+    border-radius: 6px;
+}
+
+/* Barra "con punto": línea fina y un punto blanco donde va la canción. */
+.isla-zona-barra.barra-perilla .isla-barra-progreso,
+.isla-zona-barra.barra-perilla .isla-relleno-progreso,
+.isla-zona-barra.barra-perilla.buscable:hover .isla-barra-progreso,
+.isla-zona-barra.barra-perilla.buscable:hover .isla-relleno-progreso {
+    height: 4px;
+    border-radius: 2px;
+}
+
+.isla-perilla-progreso {
+    width: 12px;
+    height: 12px;
+    border-radius: 999px;
+    background-color: #ffffff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+.isla-zona-barra.buscable:hover .isla-perilla-progreso {
+    width: 15px;
+    height: 15px;
+}
+
 .isla-musica-controles {
     spacing: 26px;
 }
@@ -570,26 +775,50 @@
 
 .isla-pagina-calendario {
     spacing: 14px;
-    min-height: 168px;
+    min-height: 196px;
+}
+
+/* Hoy: tarjeta con el mes, el año, el día en grande y los próximos eventos */
+.isla-calendario-hoy {
+    width: 136px;
+    padding: 10px 8px 8px 8px;
+}
+
+.isla-calendario-cabecera-mes {
+    spacing: 4px;
+    padding: 0 2px 0 6px;
 }
 
 .isla-calendario-boton {
-    padding: 4px;
-    border-radius: 14px;
+    padding: 0 6px 4px 6px;
+    border-radius: 12px;
 }
 
 .isla-calendario-boton:hover {
     background-color: rgba(255, 255, 255, 0.06);
 }
 
-.isla-calendario-mes {
-    width: 164px;
-    spacing: 4px;
-    padding: 4px;
+.isla-calendario-anio {
+    color: rgba(255, 255, 255, 0.45);
+    font-size: 8.5pt;
+    font-weight: bold;
+    font-feature-settings: "tnum";
 }
 
-.isla-calendario-cabecera-mes {
-    spacing: 4px;
+.isla-calendario-dia-grande {
+    color: #ffffff;
+    font-size: 36pt;
+    font-weight: 800;
+    font-feature-settings: "tnum";
+}
+
+.isla-calendario-nombre-dia {
+    color: rgba(255, 255, 255, 0.60);
+    font-size: 9.5pt;
+    font-weight: 800;
+    padding-bottom: 8px;
+    margin-bottom: 6px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.10);
 }
 
 .isla-calendario-nuevo {
@@ -620,26 +849,29 @@
     color: #ff453a;
     font-size: 8.5pt;
     font-weight: 800;
-    padding: 0 0 2px 3px;
 }
 
+/* Letras de los días, con una línea debajo (la cuadrícula no deja hueco entre columnas) */
 .isla-calendario-dia-semana {
     color: rgba(255, 255, 255, 0.45);
-    font-size: 7.5pt;
+    font-size: 8pt;
     font-weight: 800;
-    padding-bottom: 2px;
+    text-align: center;
+    padding: 4px 0 6px 0;
+    margin-bottom: 4px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.10);
 }
 
 .isla-calendario-numero {
-    width: 20px;
-    height: 20px;
+    width: 24px;
+    height: 24px;
     border-radius: 999px;
 }
 
 .isla-calendario-numero-texto {
     color: #ffffff;
-    font-size: 8.5pt;
-    font-weight: 600;
+    font-size: 9.5pt;
+    font-weight: 700;
     font-feature-settings: "tnum";
 }
 
@@ -686,13 +918,45 @@
 
 .isla-calendario-titulo {
     color: #ffffff;
-    font-size: 10pt;
+    font-size: 9.5pt;
     font-weight: 700;
 }
 
 .isla-calendario-hora {
     color: rgba(255, 255, 255, 0.55);
     font-size: 8.5pt;
+}
+
+.isla-calendario-cuenta {
+    margin-top: 6px;
+    padding: 6px 2px 0 6px;
+    spacing: 4px;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.isla-calendario-cuenta-dias {
+    color: #ff453a;
+    font-size: 9.5pt;
+    font-weight: 800;
+}
+
+.isla-calendario-cuenta-titulo {
+    color: rgba(255, 255, 255, 0.7);
+    font-size: 8.5pt;
+}
+
+.isla-calendario-cuenta-quitar {
+    padding: 3px;
+    border-radius: 99px;
+}
+
+.isla-calendario-cuenta-quitar:hover {
+    background-color: rgba(255, 255, 255, 0.12);
+}
+
+.isla-calendario-cuenta-quitar-icono {
+    icon-size: 10px;
+    color: rgba(255, 255, 255, 0.5);
 }
 
 .isla-calendario-mas {
@@ -703,9 +967,8 @@
 
 .isla-calendario-vacio {
     color: rgba(255, 255, 255, 0.85);
-    font-size: 10pt;
+    font-size: 9pt;
     font-weight: 700;
-    padding-top: 22px;
 }
 
 .isla-calendario-vacio-detalle {
@@ -721,6 +984,97 @@
 
 .isla-fila-dispositivo {
     spacing: 14px;
+}
+
+/* ═════════════════════ Página Celular (vistas/paginaTelefono.js) ═════════════════════ */
+.isla-pagina-telefono {
+    spacing: 10px;
+}
+
+.isla-telefono-senal {
+    spacing: 2px;
+    margin-top: 4px;
+}
+
+.isla-senal-barra {
+    width: 4px;
+    border-radius: 1px;
+    background-color: rgba(255, 255, 255, 0.22);
+}
+
+.isla-senal-barra.activa {
+    background-color: #ffffff;
+}
+
+.isla-senal-barra-1 { height: 4px; }
+.isla-senal-barra-2 { height: 6px; }
+.isla-senal-barra-3 { height: 8px; }
+.isla-senal-barra-4 { height: 10px; }
+
+.isla-telefono-red {
+    margin-left: 4px;
+    color: rgba(255, 255, 255, 0.65);
+    font-size: 8pt;
+    font-weight: bold;
+}
+
+.isla-telefono-sonar {
+    color: #ffffff;
+    font-size: 8.5pt;
+    font-weight: 700;
+    border-radius: 999px;
+    padding: 4px 10px;
+    background-color: rgba(255, 255, 255, 0.14);
+}
+
+.isla-telefono-sonar:hover {
+    background-color: rgba(255, 255, 255, 0.22);
+}
+
+.isla-telefono-sonar-contenido {
+    spacing: 6px;
+}
+
+.isla-telefono-sonar-icono {
+    icon-size: 12px;
+    color: #ffd60a;
+}
+
+/* Lo que suena en el celular: botones más pequeños que los de la página Música. */
+.isla-telefono-musica {
+    spacing: 2px;
+    padding: 8px 8px 8px 14px;
+}
+
+.isla-telefono-musica .isla-boton-control {
+    padding: 6px;
+}
+
+.isla-telefono-musica .isla-icono-control {
+    icon-size: 18px;
+}
+
+.isla-telefono-mensajes {
+    spacing: 6px;
+}
+
+.isla-telefono-seccion {
+    color: rgba(255, 255, 255, 0.45);
+    font-size: 8.5pt;
+    font-weight: bold;
+    padding-left: 4px;
+}
+
+/* Conversación sin leer: un punto azul a la izquierda. */
+.isla-telefono-sin-leer {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background-color: #0a84ff;
+}
+
+.isla-telefono-responder {
+    margin-top: 2px;
 }
 
 /* Tres anillos: izquierdo, derecho, estuche */
@@ -906,6 +1260,187 @@
     font-size: 8.5pt;
 }
 
+/* Bandeja de archivos: alerta al arrastrar y soltar (vistas/alertaBandeja.js) */
+.isla-alerta-bandeja {
+    padding: 12px 16px 12px 12px;
+}
+
+.isla-bandeja-soltar {
+    spacing: 8px;
+    padding: 14px 0 10px 0;
+}
+
+.isla-bandeja-circulo {
+    width: 58px;
+    height: 58px;
+    border-radius: 999px;
+    background-color: rgba(255, 255, 255, 0.14);
+}
+
+/* El destino bajo el puntero se ilumina (con uno solo, la bandeja va siempre iluminada). */
+.isla-bandeja-circulo-bandeja.activo {
+    background-color: #0a84ff;
+}
+
+.isla-bandeja-circulo-celular.activo {
+    background-color: #30d158;
+}
+
+.isla-bandeja-destinos {
+    spacing: 28px;
+}
+
+.isla-bandeja-destino {
+    spacing: 4px;
+}
+
+.isla-bandeja-destino-texto {
+    color: rgba(255, 255, 255, 0.65);
+    font-size: 8.5pt;
+    font-weight: bold;
+}
+
+.isla-bandeja-circulo-icono {
+    icon-size: 28px;
+    color: #ffffff;
+}
+
+.isla-bandeja-soltar-titulo {
+    font-size: 13pt;
+}
+
+.isla-bandeja-detalle {
+    color: rgba(255, 255, 255, 0.60);
+    font-size: 9.5pt;
+}
+
+.isla-bandeja-guardado {
+    spacing: 12px;
+}
+
+.isla-bandeja-miniatura {
+    icon-size: 40px;
+    border-radius: 8px;
+}
+
+/* Página de la bandeja (vistas/paginaBandeja.js) */
+.isla-lista-bandeja {
+    spacing: 4px;
+}
+
+.isla-bandeja-boton {
+    padding: 6px 4px 6px 10px;
+}
+
+.isla-bandeja-fila-icono {
+    icon-size: 30px;
+    border-radius: 6px;
+}
+
+.isla-bandeja-fila-nombre {
+    color: #ffffff;
+    font-size: 9.5pt;
+    font-weight: bold;
+}
+
+/* Descarga en curso, arriba de la bandeja */
+.isla-descarga-contenido {
+    padding: 6px 10px;
+}
+
+.isla-descarga-fila-icono {
+    icon-size: 18px;
+    color: #0a84ff;
+    padding: 6px;
+    border-radius: 6px;
+    background-color: rgba(10, 132, 255, 0.16);
+}
+
+.isla-descarga-barra {
+    height: 4px;
+    margin-top: 5px;
+    border-radius: 2px;
+    background-color: rgba(255, 255, 255, 0.18);
+}
+
+.isla-descarga-relleno {
+    height: 4px;
+    border-radius: 2px;
+    background-color: #0a84ff;
+}
+
+.isla-fila-bandeja .isla-fila-notificacion-cerrar {
+    margin-right: 0;
+}
+
+.isla-fila-bandeja .isla-fila-notificacion-cerrar:last-child {
+    margin-right: 6px;
+}
+
+/* Notas rápidas (vistas/paginaNotas.js): un campo para escribir y una nota por fila. */
+.isla-notas-escribir {
+    spacing: 8px;
+    margin-bottom: 6px;
+}
+
+.isla-pagina-notas .isla-campo {
+    padding: 8px 12px;
+    border-radius: 12px;
+}
+
+.isla-notas-agregar {
+    width: 34px;
+    height: 34px;
+    border-radius: 999px;
+    background-color: #0a84ff;
+}
+
+.isla-notas-agregar:hover {
+    background-color: #409cff;
+}
+
+.isla-notas-agregar-icono {
+    icon-size: 16px;
+    color: #ffffff;
+}
+
+.isla-lista-notas {
+    spacing: 4px;
+}
+
+.isla-nota-boton {
+    padding: 8px 4px 8px 12px;
+}
+
+.isla-nota-texto {
+    color: #ffffff;
+    font-size: 10pt;
+}
+
+.isla-fila-nota .isla-fila-notificacion-cerrar {
+    margin-right: 6px;
+}
+
+/* Página del portapapeles (vistas/paginaPortapapeles.js): filas de una línea, como las
+   notificaciones pero más bajas. */
+.isla-lista-portapapeles {
+    spacing: 4px;
+}
+
+.isla-portapapeles-boton {
+    padding: 6px 4px 6px 12px;
+}
+
+.isla-portapapeles-texto {
+    color: rgba(255, 255, 255, 0.85);
+    font-size: 9.5pt;
+}
+
+.isla-portapapeles-miniatura {
+    icon-size: 26px;
+    border-radius: 6px;
+}
+
 /* Puntito azul en la cápsula: notificaciones sin ver
    (el verde queda para la cámara, como en el iPhone) */
 .isla-punto-no-leidas {
@@ -1063,6 +1598,10 @@
     color: #000000;
 }
 
+.isla-alerta-modo.mayusculas.activo .isla-modo-icono-caja {
+    background-color: #0a84ff;
+}
+
 .isla-modo-estado {
     color: rgba(255, 255, 255, 0.60);
     font-size: 9pt;
@@ -1074,6 +1613,10 @@
 
 .isla-alerta-modo.avion.activo .isla-modo-estado {
     color: #ffb340;
+}
+
+.isla-alerta-modo.mayusculas.activo .isla-modo-estado {
+    color: #0a84ff;
 }
 
 /* ═════════════════════ Temporizador ═════════════════════ */
@@ -1102,6 +1645,16 @@
 
 .isla-pildora-contenido-temporizador.pausado {
     opacity: 0.55;
+}
+
+.isla-pildora-contenido-temporizador.enfoque .isla-pildora-temporizador-icono,
+.isla-pildora-contenido-temporizador.enfoque .isla-pildora-cuenta {
+    color: #ff6961;
+}
+
+.isla-pildora-contenido-temporizador.descanso .isla-pildora-temporizador-icono,
+.isla-pildora-contenido-temporizador.descanso .isla-pildora-cuenta {
+    color: #30d158;
 }
 
 /* ═════════════════════ Grabación y captura de pantalla ═════════════════════ */
@@ -1398,39 +1951,70 @@
     spacing: 10px;
 }
 
+/* Pestañas "Temporizador | Enfoque": una píldora con la elegida resaltada. */
+.isla-temporizador-pestanas {
+    padding: 3px;
+    spacing: 2px;
+    border-radius: 999px;
+    background-color: rgba(255, 255, 255, 0.07);
+}
+
+.isla-temporizador-pestana {
+    padding: 4px 14px;
+    border-radius: 999px;
+    color: rgba(255, 255, 255, 0.55);
+    font-size: 9pt;
+    font-weight: 800;
+}
+
+.isla-temporizador-pestana:hover {
+    color: #ffffff;
+}
+
+.isla-temporizador-pestana.activa {
+    background-color: rgba(255, 255, 255, 0.16);
+    color: #ffffff;
+}
+
+.isla-temporizador-panel {
+    spacing: 10px;
+}
+
 .isla-temporizador-fila-selector {
-    spacing: 18px;
+    spacing: 16px;
 }
 
 .isla-selector-banda {
-    border-radius: 10px;
-    background-color: rgba(255, 255, 255, 0.10);
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background-color: rgba(255, 255, 255, 0.07);
 }
 
 .isla-selector-ruedas {
-    spacing: 2px;
-    padding: 0 10px;
+    spacing: 4px;
+    padding: 0 12px;
 }
 
 .isla-rueda-numero {
     color: #ffffff;
-    font-size: 17pt;
+    font-size: 18pt;
     font-weight: 700;
     font-feature-settings: "tnum";
 }
 
 .isla-selector-unidad {
-    color: rgba(255, 255, 255, 0.55);
-    font-size: 9.5pt;
+    color: rgba(255, 255, 255, 0.40);
+    font-size: 8pt;
     font-weight: 800;
-    min-width: 28px;
+    min-width: 26px;
 }
 
 .isla-temporizador-iniciar {
-    width: 58px;
-    height: 58px;
+    width: 56px;
+    height: 56px;
     border-radius: 999px;
     background-color: #ff9f0a;
+    box-shadow: 0 0 0 5px rgba(255, 159, 10, 0.16);
 }
 
 .isla-temporizador-iniciar:hover {
@@ -1439,11 +2023,25 @@
 
 .isla-temporizador-iniciar.deshabilitado {
     background-color: rgba(255, 159, 10, 0.25);
+    box-shadow: none;
+}
+
+.isla-temporizador-iniciar.enfoque {
+    background-color: #ff453a;
+    box-shadow: 0 0 0 5px rgba(255, 69, 58, 0.16);
+}
+
+.isla-temporizador-iniciar.enfoque:hover {
+    background-color: #ff6961;
 }
 
 .isla-temporizador-iniciar-icono {
-    icon-size: 24px;
+    icon-size: 22px;
     color: #000000;
+}
+
+.isla-temporizador-iniciar.enfoque .isla-temporizador-iniciar-icono {
+    color: #ffffff;
 }
 
 .isla-temporizador-iniciar.deshabilitado .isla-temporizador-iniciar-icono {
@@ -1451,59 +2049,123 @@
 }
 
 .isla-temporizador-fila-presets {
-    spacing: 8px;
+    spacing: 6px;
 }
 
+/* Atajos: chips finos; el naranja solo al pasar el puntero. */
 .isla-temporizador-preset {
-    border-radius: 14px;
-    padding: 7px 4px;
-    background-color: rgba(255, 159, 10, 0.16);
-    color: #ff9f0a;
-    font-size: 9.5pt;
+    border-radius: 999px;
+    padding: 6px 4px;
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    background-color: rgba(255, 255, 255, 0.05);
+    color: rgba(255, 255, 255, 0.85);
+    font-size: 9pt;
     font-weight: 800;
 }
 
-.isla-temporizador-preset:hover {
-    background-color: rgba(255, 159, 10, 0.28);
+.isla-temporizador-preset:hover,
+.isla-temporizador-preset:focus {
+    border-color: rgba(255, 159, 10, 0.55);
+    background-color: rgba(255, 159, 10, 0.14);
+    color: #ff9f0a;
+}
+
+/* Pestaña Enfoque: muestra del anillo, el plan y el botón rojo. */
+.isla-temporizador-panel-enfoque {
+    padding: 12px 14px;
+    spacing: 14px;
+    border-radius: 18px;
+}
+
+.isla-temporizador-muestra {
+    color: #ffffff;
+    font-size: 12pt;
+    font-weight: 800;
+    font-feature-settings: "tnum";
+}
+
+.isla-temporizador-plan {
+    spacing: 4px;
+}
+
+.isla-temporizador-plan-titulo {
+    color: #ffffff;
+    font-size: 11pt;
+    font-weight: 800;
+    padding-bottom: 2px;
+}
+
+.isla-temporizador-plan-linea {
+    spacing: 7px;
+}
+
+.isla-temporizador-plan-punto {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background-color: #30d158;
+}
+
+.isla-temporizador-plan-punto.largo {
+    background-color: #64d2ff;
+}
+
+.isla-temporizador-plan-punto.silencio {
+    background-color: #bf5af2;
+}
+
+.isla-temporizador-plan-texto {
+    color: rgba(255, 255, 255, 0.60);
+    font-size: 8.5pt;
+    font-weight: bold;
 }
 
 .isla-temporizador-activo {
-    spacing: 18px;
+    spacing: 20px;
     padding: 4px 0;
 }
 
 .isla-temporizador-cuenta {
     color: #ffffff;
-    font-size: 16pt;
+    font-size: 17pt;
     font-weight: 800;
     font-feature-settings: "tnum";
 }
 
 .isla-temporizador-derecha {
-    spacing: 8px;
+    spacing: 4px;
 }
 
 .isla-temporizador-mensaje {
     color: #ff9f0a;
-    font-size: 10.5pt;
+    font-size: 8pt;
     font-weight: 800;
+    letter-spacing: 1px;
+}
+
+.isla-temporizador-fin {
+    color: rgba(255, 255, 255, 0.55);
+    font-size: 9.5pt;
+    font-weight: bold;
 }
 
 .isla-temporizador-controles {
-    spacing: 12px;
+    spacing: 10px;
+    padding-top: 8px;
 }
 
 .isla-temporizador-sumar {
     border-radius: 999px;
     padding: 8px 12px;
-    background-color: rgba(255, 255, 255, 0.10);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    background-color: rgba(255, 255, 255, 0.06);
     color: #ffffff;
-    font-size: 9.5pt;
+    font-size: 9pt;
     font-weight: 800;
 }
 
 .isla-temporizador-sumar:hover {
-    background-color: rgba(255, 255, 255, 0.18);
+    background-color: rgba(255, 255, 255, 0.14);
 }
 
 /* Pausa/reanudar: círculo naranja con icono negro */
@@ -1516,10 +2178,29 @@
     background-color: #ffb340;
 }
 
+.isla-boton-control.isla-boton-principal.isla-temporizador-pausa.enfoque {
+    background-color: #ff453a;
+    color: #ffffff;
+}
+
+.isla-boton-control.isla-boton-principal.isla-temporizador-pausa.enfoque:hover {
+    background-color: #ff6961;
+}
+
+.isla-boton-control.isla-boton-principal.isla-temporizador-pausa.descanso {
+    background-color: #30d158;
+    color: #000000;
+}
+
+.isla-boton-control.isla-boton-principal.isla-temporizador-pausa.descanso:hover {
+    background-color: #4cd964;
+}
+
 .isla-temporizador-cancelar {
     border-radius: 999px;
     padding: 10px;
-    background-color: rgba(255, 255, 255, 0.10);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    background-color: rgba(255, 255, 255, 0.06);
     color: rgba(255, 255, 255, 0.80);
 }
 
@@ -1530,6 +2211,7 @@
 
 .isla-temporizador-boton-listo {
     padding: 8px 18px;
+    border-color: transparent;
     background-color: #ff9f0a;
     color: #000000;
 }
@@ -1561,6 +2243,11 @@
     color: #ff9f0a;
 }
 
+.isla-burbuja-descarga-icono {
+    icon-size: 10px;
+    color: #0a84ff;
+}
+
 /* ═════════════════════ Página Clima ═════════════════════ */
 
 .isla-pagina-clima {
@@ -1583,30 +2270,68 @@
     font-size: 8.5pt;
 }
 
+.isla-clima-cuerpo {
+    spacing: 14px;
+}
+
 .isla-clima-principal {
-    spacing: 12px;
+    spacing: 4px;
+}
+
+.isla-clima-fila-temperatura {
+    spacing: 8px;
 }
 
 .isla-clima-icono-grande {
-    icon-size: 52px;
+    icon-size: 50px;
 }
 
 .isla-clima-temperatura {
     color: #ffffff;
-    font-size: 32pt;
-    font-weight: 300;
+    font-size: 34pt;
+    font-weight: 800;
     font-feature-settings: "tnum";
-}
-
-.isla-clima-resumen {
-    spacing: 3px;
-    padding-left: 4px;
 }
 
 .isla-clima-descripcion {
     color: #ffffff;
     font-size: 11pt;
     font-weight: 700;
+    padding-top: 2px;
+}
+
+.isla-clima-separador {
+    width: 1px;
+    background-color: rgba(255, 255, 255, 0.10);
+}
+
+/* Viento, sensación y humedad: cada uno en su tarjeta */
+.isla-clima-detalles {
+    spacing: 6px;
+    width: 156px;
+}
+
+.isla-clima-dato {
+    spacing: 10px;
+    padding: 6px 12px;
+}
+
+.isla-clima-dato-icono {
+    icon-size: 16px;
+    color: #64d2ff;
+}
+
+.isla-clima-dato-nombre {
+    color: rgba(255, 255, 255, 0.55);
+    font-size: 8pt;
+    font-weight: bold;
+}
+
+.isla-clima-dato-valor {
+    color: #ffffff;
+    font-size: 10.5pt;
+    font-weight: 800;
+    font-feature-settings: "tnum";
 }
 
 .isla-clima-extremos {
@@ -1616,8 +2341,7 @@
 }
 
 .isla-clima-horas {
-    padding-top: 10px;
-    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    padding: 10px 6px;
 }
 
 .isla-clima-hora {
@@ -1695,7 +2419,7 @@
     border-radius: 30px;
     border: 1px solid rgba(255, 255, 255, 0.10);
     background-color: #000000;
-    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.60);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.40);
     color: #ffffff;
 }
 
@@ -1952,6 +2676,44 @@
     color: rgba(255, 255, 255, 0.70);
 }
 
+/* Responder dentro de la isla (ui/vistas/vistaRespuesta.js): campo y botones redondos como los
+ * de la llamada (rojo cancelar, verde enviar). */
+.isla-respuesta-isla {
+    padding: 14px 14px 14px 16px;
+    spacing: 10px;
+}
+
+.isla-respuesta-isla .isla-respuesta-encabezado {
+    spacing: 10px;
+}
+
+.isla-respuesta-isla .isla-respuesta-burbuja {
+    max-width: 280px;
+}
+
+.isla-respuesta-isla-fila {
+    spacing: 10px;
+}
+
+.isla-respuesta-isla .isla-campo {
+    padding: 9px 12px;
+    border-radius: 18px;
+}
+
+.isla-respuesta-isla .isla-campo-texto,
+.isla-respuesta-isla .isla-campo-pista {
+    font-size: 10.5pt;
+}
+
+.isla-respuesta-isla-boton.isla-llamada-alerta-boton {
+    width: 38px;
+    height: 38px;
+}
+
+.isla-respuesta-isla-boton.isla-llamada-contestar:insensitive {
+    background-color: rgba(48, 209, 88, 0.45);
+}
+
 /* Botón "Responder" de la alerta de un mensaje */
 .isla-alerta-responder {
     width: 36px;
@@ -1983,4 +2745,550 @@
 
 .isla-fila-notificacion-responder-icono {
     icon-size: 14px;
+}
+
+/* ═════════════ Página Controles (centro de control) ═════════════ */
+
+.isla-pagina-controles {
+    spacing: 14px;
+}
+
+/* Aire entre los interruptores, las barras y la fila de abajo (como en Windows). */
+.isla-control-principal {
+    spacing: 12px;
+}
+
+.isla-control-interruptores {
+    spacing: 4px;
+}
+
+.isla-control-caja {
+    spacing: 6px;
+}
+
+/* Interruptor redondo: gris apagado, azul encendido. */
+.isla-control-interruptor {
+    width: 52px;
+    height: 52px;
+    border-radius: 999px;
+    background-color: rgba(255, 255, 255, 0.10);
+    color: #ffffff;
+    transition-duration: 160ms;
+}
+
+.isla-control-interruptor:hover,
+.isla-control-interruptor:focus {
+    background-color: rgba(255, 255, 255, 0.18);
+}
+
+.isla-control-interruptor.activo {
+    background-color: #0a84ff;
+}
+
+.isla-control-interruptor.activo:hover,
+.isla-control-interruptor.activo:focus {
+    background-color: #3395ff;
+}
+
+.isla-control-interruptor-icono {
+    icon-size: 22px;
+}
+
+.isla-control-etiqueta {
+    color: rgba(255, 255, 255, 0.7);
+    font-size: 8.5pt;
+    font-weight: bold;
+    max-width: 86px;
+}
+
+/* Nombre de Wi-Fi y Bluetooth: botón con flechita que abre su lista. */
+.isla-control-boton-etiqueta {
+    padding: 1px 4px;
+    border-radius: 8px;
+}
+
+.isla-control-boton-etiqueta:hover,
+.isla-control-boton-etiqueta:focus {
+    background-color: rgba(255, 255, 255, 0.10);
+}
+
+.isla-control-etiqueta-fila {
+    spacing: 1px;
+}
+
+.isla-control-etiqueta-flecha {
+    icon-size: 10px;
+    color: rgba(255, 255, 255, 0.5);
+}
+
+/* ───── Lista de redes o de Bluetooth ───── */
+
+.isla-control-detalle {
+    spacing: 8px;
+}
+
+.isla-control-detalle-cabecera {
+    spacing: 8px;
+}
+
+.isla-control-volver {
+    width: 30px;
+    height: 30px;
+    border-radius: 999px;
+    background-color: rgba(255, 255, 255, 0.10);
+    color: #ffffff;
+}
+
+.isla-control-volver:hover,
+.isla-control-volver:focus {
+    background-color: rgba(255, 255, 255, 0.18);
+}
+
+/* La flechita junto al volumen: abre "Sonido" (el volumen de cada app). */
+.isla-control-fila-volumen {
+    spacing: 6px;
+}
+
+.isla-control-sonido-apps {
+    width: 26px;
+    height: 26px;
+    border-radius: 999px;
+    background-color: rgba(255, 255, 255, 0.10);
+}
+
+.isla-control-sonido-apps:hover,
+.isla-control-sonido-apps:focus {
+    background-color: rgba(255, 255, 255, 0.18);
+}
+
+.isla-control-app {
+    padding: 2px 2px 4px;
+}
+
+/* Más delgadas que la del volumen general: son varias, una debajo de otra. */
+.isla-control-app .isla-deslizador {
+    height: 30px;
+}
+
+.isla-control-volver-icono {
+    icon-size: 14px;
+}
+
+.isla-control-detalle-titulo {
+    color: #ffffff;
+    font-size: 12pt;
+    font-weight: 800;
+}
+
+/* Interruptor deslizante (como el del móvil): gris apagado, azul encendido. */
+.isla-control-conmutador {
+    width: 42px;
+    height: 24px;
+    padding: 2px;
+    border-radius: 999px;
+    background-color: rgba(255, 255, 255, 0.18);
+    transition-duration: 160ms;
+}
+
+.isla-control-conmutador.activo {
+    background-color: #0a84ff;
+}
+
+.isla-control-conmutador-bola {
+    width: 20px;
+    height: 20px;
+    border-radius: 999px;
+    background-color: #ffffff;
+}
+
+.isla-control-lista-cuerpo {
+    height: 176px;
+}
+
+.isla-control-lista {
+    spacing: 4px;
+}
+
+.isla-control-lista-vacia {
+    color: rgba(255, 255, 255, 0.5);
+    font-size: 9.5pt;
+    font-weight: bold;
+}
+
+.isla-control-fila {
+    padding: 8px 12px;
+    border-radius: 12px;
+    background-color: rgba(255, 255, 255, 0.06);
+    color: #ffffff;
+}
+
+.isla-control-fila:hover,
+.isla-control-fila:focus {
+    background-color: rgba(255, 255, 255, 0.13);
+}
+
+/* La red o el dispositivo conectado: un toque de azul. */
+.isla-control-fila.activa {
+    background-color: rgba(10, 132, 255, 0.22);
+}
+
+.isla-control-fila-contenido {
+    spacing: 10px;
+}
+
+.isla-control-fila-icono {
+    icon-size: 16px;
+}
+
+.isla-control-fila-nombre {
+    font-size: 10pt;
+    font-weight: bold;
+}
+
+.isla-control-fila-estado {
+    color: rgba(255, 255, 255, 0.55);
+    font-size: 8.5pt;
+    font-weight: bold;
+}
+
+.isla-control-fila-marca {
+    icon-size: 14px;
+    color: #64d2ff;
+}
+
+.isla-control-fila-candado {
+    icon-size: 12px;
+    color: rgba(255, 255, 255, 0.55);
+}
+
+.isla-control-mas-ajustes {
+    padding: 5px 12px;
+    border-radius: 999px;
+    background-color: rgba(255, 255, 255, 0.10);
+    color: #ffffff;
+    font-size: 8.5pt;
+    font-weight: 800;
+}
+
+.isla-control-mas-ajustes:hover,
+.isla-control-mas-ajustes:focus {
+    background-color: rgba(255, 255, 255, 0.18);
+}
+
+.isla-control-lista-aviso {
+    color: rgba(255, 255, 255, 0.55);
+    font-size: 8.5pt;
+    font-weight: bold;
+}
+
+/* Volumen y brillo: barras gruesas y redondas que se arrastran. */
+.isla-control-barras {
+    spacing: 8px;
+}
+
+.isla-deslizador {
+    height: 40px;
+}
+
+/* Con varias pantallas, el nombre de cada una encima de su barra de brillo. */
+.isla-control-pantalla {
+    spacing: 4px;
+}
+
+.isla-control-pantalla-nombre {
+    padding-left: 14px;
+    color: rgba(255, 255, 255, 0.55);
+    font-size: 9pt;
+    font-weight: bold;
+}
+
+.isla-deslizador-canal {
+    border-radius: 999px;
+    background-color: rgba(255, 255, 255, 0.10);
+}
+
+.isla-deslizador-relleno {
+    border-radius: 999px;
+    background-color: rgba(255, 255, 255, 0.88);
+}
+
+.isla-deslizador-boton-icono {
+    margin-left: 4px;
+    padding: 8px;
+    border-radius: 999px;
+    color: #1c1c1e;
+}
+
+.isla-deslizador-boton-icono:hover {
+    background-color: rgba(0, 0, 0, 0.08);
+}
+
+.isla-deslizador-icono {
+    icon-size: 16px;
+}
+
+/* Fila de abajo: batería, teclado y acciones del sistema. */
+.isla-control-pie {
+    spacing: 4px;
+}
+
+.isla-control-dato {
+    spacing: 6px;
+    margin-right: 4px;
+}
+
+.isla-control-dato-icono {
+    icon-size: 16px;
+    color: #30d158;
+}
+
+.isla-control-dato-texto {
+    color: #ffffff;
+    font-size: 10pt;
+    font-weight: 800;
+    font-feature-settings: "tnum";
+}
+
+.isla-control-dato-detalle {
+    color: rgba(255, 255, 255, 0.55);
+    font-size: 7.5pt;
+    font-weight: bold;
+    font-feature-settings: "tnum";
+}
+
+.isla-control-teclado {
+    padding: 4px 9px;
+    border-radius: 8px;
+    background-color: rgba(255, 255, 255, 0.10);
+    color: #ffffff;
+    font-size: 8.5pt;
+    font-weight: 800;
+}
+
+.isla-control-teclado:hover {
+    background-color: rgba(255, 255, 255, 0.18);
+}
+
+.isla-control-accion {
+    padding: 7px;
+    border-radius: 999px;
+    background-color: rgba(255, 255, 255, 0.08);
+    color: #ffffff;
+}
+
+.isla-control-accion:hover,
+.isla-control-accion:focus {
+    background-color: rgba(255, 255, 255, 0.16);
+}
+
+.isla-control-accion-icono {
+    icon-size: 16px;
+}
+
+/* ═════════════ Música: fuentes y letra ═════════════ */
+
+/* "1/2": cambiar de reproductor. */
+.isla-musica-fuentes {
+    spacing: 4px;
+    margin-right: 8px;
+}
+
+/* Un reproductor: aro si es el que se ve, punto verde (abajo a la derecha) si suena. */
+.isla-musica-fuente {
+    width: 26px;
+    height: 26px;
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-color: rgba(255, 255, 255, 0.1);
+}
+
+.isla-musica-fuente:hover,
+.isla-musica-fuente:focus {
+    background-color: rgba(255, 255, 255, 0.2);
+}
+
+.isla-musica-fuente.elegida {
+    border-color: rgba(255, 255, 255, 0.85);
+}
+
+.isla-musica-fuente-icono {
+    icon-size: 16px;
+}
+
+.isla-musica-fuente-inicial {
+    color: #ffffff;
+    font-size: 8pt;
+    font-weight: 800;
+}
+
+.isla-musica-fuente-capas {
+    width: 22px;
+    height: 22px;
+}
+
+.isla-musica-fuente-punto {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    border: 1px solid rgba(0, 0, 0, 0.6);
+    background-color: #30d158;
+}
+
+/* La línea de la letra que suena. */
+.isla-musica-letra {
+    color: #ffffff;
+    font-size: 11pt;
+    font-weight: 800;
+    text-align: center;
+    padding: 2px 0 6px;
+}
+
+.isla-musica-letra.apagada {
+    color: rgba(255, 255, 255, 0.40);
+    font-weight: bold;
+}
+
+/* ═════════════ Temporizador: modo enfoque ═════════════ */
+
+.isla-temporizador-preset.isla-temporizador-otra-ronda {
+    padding: 7px 14px;
+    border-color: transparent;
+    background-color: #ff453a;
+    color: #ffffff;
+}
+
+.isla-temporizador-preset.isla-temporizador-otra-ronda:hover {
+    background-color: #ff6961;
+    color: #ffffff;
+}
+
+.isla-temporizador-mensaje.enfoque {
+    color: #ff6961;
+}
+
+.isla-temporizador-mensaje.descanso {
+    color: #30d158;
+}
+
+/* ═════════════ Página Sistema (monitor) ═════════════ */
+
+.isla-pagina-sistema {
+    spacing: 10px;
+}
+
+.isla-sistema-titulo {
+    color: #ffffff;
+    font-size: 11pt;
+    font-weight: 800;
+}
+
+.isla-sistema-filas,
+.isla-sistema-fila {
+    spacing: 8px;
+}
+
+.isla-sistema-tarjeta {
+    padding: 8px 12px 9px 10px;
+    spacing: 10px;
+    border-radius: 14px;
+}
+
+.isla-sistema-icono {
+    icon-size: 18px;
+    margin-top: 3px;
+}
+
+.isla-sistema-tarjeta.azul .isla-sistema-icono {
+    color: #64d2ff;
+}
+
+.isla-sistema-tarjeta.amarillo .isla-sistema-icono {
+    color: #ffd60a;
+}
+
+.isla-sistema-tarjeta.rojo .isla-sistema-icono {
+    color: #ff6961;
+}
+
+.isla-sistema-tarjeta.verde .isla-sistema-icono {
+    color: #30d158;
+}
+
+.isla-sistema-textos {
+    spacing: 1px;
+}
+
+.isla-sistema-nombre {
+    color: rgba(255, 255, 255, 0.45);
+    font-size: 7.5pt;
+    font-weight: bold;
+    letter-spacing: 1px;
+}
+
+.isla-sistema-valor {
+    color: #ffffff;
+    font-size: 12pt;
+    font-weight: 800;
+    font-feature-settings: "tnum";
+}
+
+.isla-sistema-barra {
+    margin-top: 5px;
+    height: 3px;
+    border-radius: 2px;
+    background-color: rgba(255, 255, 255, 0.12);
+}
+
+.isla-sistema-relleno {
+    height: 3px;
+    border-radius: 2px;
+    background-color: #64d2ff;
+}
+
+.isla-sistema-tarjeta.amarillo .isla-sistema-relleno {
+    background-color: #ffd60a;
+}
+
+/* La temperatura: verde mientras va bien; naranja y roja con calor (nivelDeTemperatura). */
+.isla-sistema-tarjeta.rojo .isla-sistema-relleno {
+    background-color: #30d158;
+}
+
+.isla-sistema-relleno.alto,
+.isla-sistema-tarjeta.amarillo .isla-sistema-relleno.alto,
+.isla-sistema-tarjeta.rojo .isla-sistema-relleno.alto {
+    background-color: #ff9f0a;
+}
+
+.isla-sistema-relleno.critico,
+.isla-sistema-tarjeta.amarillo .isla-sistema-relleno.critico,
+.isla-sistema-tarjeta.rojo .isla-sistema-relleno.critico {
+    background-color: #ff453a;
+}
+
+/* ═════════════ Forma de la isla (ajuste "Forma"; estilos sin vidrio) ═════════════ */
+/* Más específicas que las del estilo (solido.css se carga después). */
+
+#panel .isla-forma-redondeada .isla-pildora,
+#panel .isla-forma-redondeada .isla-burbuja,
+#panel .isla-forma-redondeada .isla-asomo-ventana,
+#panel .isla-forma-redondeada .isla-tinte-lamina {
+    border-radius: 10px;
+}
+
+.isla-forma-redondeada.isla-tarjeta-flotante,
+.isla-forma-redondeada.isla-tarjeta-flotante .isla-tinte-portada.tarjeta .isla-tinte-lamina {
+    border-radius: 22px;
+}
+
+#panel .isla-forma-cuadrada .isla-pildora,
+#panel .isla-forma-cuadrada .isla-burbuja,
+#panel .isla-forma-cuadrada .isla-asomo-ventana,
+#panel .isla-forma-cuadrada .isla-tinte-lamina {
+    border-radius: 5px;
+}
+
+.isla-forma-cuadrada.isla-tarjeta-flotante,
+.isla-forma-cuadrada.isla-tarjeta-flotante .isla-tinte-portada.tarjeta .isla-tinte-lamina {
+    border-radius: 12px;
 }

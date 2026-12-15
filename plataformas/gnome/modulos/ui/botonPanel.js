@@ -3,7 +3,8 @@
 
 /**
  * BotonPanel — el elemento que se inserta en el panel superior de GNOME.
- * Contiene la cápsula (Pildora) y la burbuja de los auriculares.
+ * Contiene la cápsula (Pildora), el círculo de la actividad secundaria (música, auriculares,
+ * descargas...) y, aparte y siempre a la derecha, el círculo del celular (KDE Connect).
  *
  * Mientras se arrastra la cápsula, la fila real se esconde y en su lugar se ve el
  * Asomo (la vista actual encogiéndose y la de al lado creciendo). Al soltar, la
@@ -32,19 +33,37 @@ import {LuzVidrio} from './componentes/luzVidrio.js';
 const PROPIEDADES_COMPARTIDAS = ['translation-x', 'translation-y', 'scale-x', 'scale-y', 'pivot-point'];
 
 /**
- * Raíz del botón: la fila (cápsula + círculo) y el asomo, superpuestos. La cápsula y
- * el círculo llevan sus capas del estilo Liquid Glass, con su mismo tamaño y posición:
- * detrás, el vidrio de verdad y el tinte de la canción; delante, la luz que sigue al
- * puntero. Su lugar se calcula aquí, durante la asignación de tamaño (no pide otra
- * asignación).
+ * Lugar de un actor dentro de `raiz` (sumando el de cada contenedor hasta ella).
+ * @param {Clutter.Actor} actor
+ * @param {Clutter.Actor} raiz
+ * @returns {Clutter.ActorBox}
+ */
+function lugarDentroDe(actor, raiz) {
+    const lugar = actor.get_allocation_box();
+    let x = lugar.x1, y = lugar.y1;
+    for (let padre = actor.get_parent(); padre && padre !== raiz; padre = padre.get_parent()) {
+        const caja = padre.get_allocation_box();
+        x += caja.x1;
+        y += caja.y1;
+    }
+    lugar.set_origin(x, y);
+    return lugar;
+}
+
+/**
+ * Raíz del botón. Una fila con la zona de la cápsula (la fila real —cápsula + círculo— y el
+ * asomo, superpuestos) y, a su derecha, el círculo del celular, que sigue ahí mientras uno se
+ * asoma a la vista de al lado. La cápsula y los círculos llevan sus capas del estilo Liquid
+ * Glass, con su mismo tamaño y posición: detrás, el vidrio de verdad y el tinte de la canción;
+ * delante, la luz que sigue al puntero. Su lugar se calcula aquí, durante la asignación de
+ * tamaño (no pide otra asignación).
  */
 const RaizPanel = GObject.registerClass(
 class RaizPanel extends St.Widget {
-    _init({caja, pildora, burbuja, asomo}) {
+    _init({caja, pildora, burbuja, burbujaTelefono, asomo}) {
         super._init({layout_manager: new Clutter.BinLayout(), x_expand: true, y_expand: true});
-        this._caja = caja;
-        /** Capas de la cápsula [0] y del círculo [1]. */
-        this.capas = [pildora, burbuja].map(fuente => ({
+        /** Capas de la cápsula [0], del círculo [1] y del círculo del celular [2]. */
+        this.capas = [pildora, burbuja, burbujaTelefono].map(fuente => ({
             fuente,
             vidrio: new Vidrio(),
             tinte: new CapaTinte(),
@@ -56,14 +75,28 @@ class RaizPanel extends St.Widget {
             for (const capa of [vidrio, tinte])
                 this._agregarCapa(capa, fuente);
         }
-        this.add_child(caja);
+        // Sin estirarse (aunque la fila real pida hacerlo): así el círculo del celular va pegado a ella.
+        const zona = new St.Widget({layout_manager: new Clutter.BinLayout(), y_align: Clutter.ActorAlign.CENTER, x_expand: false});
+        zona.add_child(caja);
+        zona.add_child(asomo);
+        const fila = new St.BoxLayout({
+            style_class: 'isla-caja-panel',
+            x_align: Clutter.ActorAlign.CENTER,
+            y_align: Clutter.ActorAlign.CENTER,
+            x_expand: true,
+            y_expand: true,
+        });
+        fila.add_child(zona);
+        fila.add_child(burbujaTelefono);
+        this.add_child(fila);
         // Delante de la fila: la luz (no recibe clics).
         for (const {fuente, luz} of this.capas)
             this._agregarCapa(luz, fuente);
-        // El círculo aparece y desaparece con un fundido: su vidrio y su luz, también.
-        for (const capa of [this.capas[1].vidrio, this.capas[1].luz])
-            burbuja.bind_property('opacity', capa, 'opacity', GObject.BindingFlags.SYNC_CREATE);
-        this.add_child(asomo);
+        // Los círculos aparecen y desaparecen con un fundido: su vidrio y su luz, también.
+        for (const {fuente, vidrio, luz} of this.capas.slice(1)) {
+            for (const capa of [vidrio, luz])
+                fuente.bind_property('opacity', capa, 'opacity', GObject.BindingFlags.SYNC_CREATE);
+        }
     }
 
     /** Añade una capa que se mueve igual que su fuente (cápsula o círculo). */
@@ -75,10 +108,8 @@ class RaizPanel extends St.Widget {
 
     vfunc_allocate(caja) {
         super.vfunc_allocate(caja);
-        const origen = this._caja.get_allocation_box();
         for (const {fuente, vidrio, tinte, luz} of this.capas) {
-            const lugar = fuente.get_allocation_box();
-            lugar.set_origin(origen.x1 + lugar.x1, origen.y1 + lugar.y1);
+            const lugar = lugarDentroDe(fuente, this);
             vidrio.allocate(lugar);
             tinte.allocate(lugar);
             luz.allocate(lugar);
@@ -103,6 +134,8 @@ class BotonPanel extends PanelMenu.Button {
 
         this.pildora = new Pildora();
         this.burbuja = new Burbuja();
+        /** Solo para el celular (ACTIVIDADES.TELEFONO): va aparte del círculo de siempre. */
+        this.burbujaTelefono = new Burbuja();
         caja.add_child(this.pildora);
         caja.add_child(this.burbuja);
         this._caja = caja;
@@ -110,7 +143,9 @@ class BotonPanel extends PanelMenu.Button {
         this._datos = null;
 
         // El botón del panel solo coloca a su primer hijo: la fila y el asomo van superpuestos dentro.
-        this._raiz = new RaizPanel({caja, pildora: this.pildora, burbuja: this.burbuja, asomo: this._asomo});
+        this._raiz = new RaizPanel({
+            caja, pildora: this.pildora, burbuja: this.burbuja, burbujaTelefono: this.burbujaTelefono, asomo: this._asomo,
+        });
         this.add_child(this._raiz);
 
         this._cristal = false;
@@ -118,6 +153,7 @@ class BotonPanel extends PanelMenu.Button {
         const sincronizar = () => this._sincronizarVidrios();
         caja.connect('notify::visible', sincronizar);
         this.burbuja.connect('notify::visible', sincronizar);
+        this.burbujaTelefono.connect('notify::visible', sincronizar);
 
         // Luz que sigue al puntero: se mueve con él y se apaga al salir de la isla.
         this.connect('motion-event', (_actor, evento) => {
@@ -133,27 +169,23 @@ class BotonPanel extends PanelMenu.Button {
     }
 
     /**
-     * Liquid Glass: la luz del canto que sigue al puntero.
-     * @param {boolean} activa
+     * Lo que el estilo elegido pide a la cápsula (lo llama GestorEstilos): el vidrio de
+     * verdad detrás de la cápsula, del círculo y de las ventanas del asomo; la luz del canto
+     * que sigue al puntero, y la fuerza del tinte de la canción.
+     * @param {import('./estilos/estilos.js').DefinicionEstilo} definicion
      */
-    establecerLuz(activa) {
-        this._luz = activa;
-        this._sincronizarVidrios();
-    }
-
-    /**
-     * Liquid Glass: muestra (o quita) el vidrio de verdad detrás de la cápsula, del
-     * círculo y de las ventanas del asomo.
-     * @param {boolean} activo
-     */
-    establecerVidrio(activo) {
-        this._cristal = activo;
-        this._asomo.establecerVidrio(activo);
+    establecerEstilo({vidrio, luzQueSigue, tinte}) {
+        this._cristal = Boolean(vidrio);
+        this._luz = luzQueSigue;
+        this._asomo.establecerVidrio(vidrio);
+        if (vidrio)
+            this._raiz.capas.forEach(capa => capa.vidrio.establecerTipo(vidrio));
+        this._raiz.capas.forEach(capa => capa.tinte.establecerOpacidades(tinte));
         this._sincronizarVidrios();
     }
 
     _sincronizarVidrios() {
-        const [pildora, burbuja] = this._raiz.capas;
+        const [pildora, burbuja, telefono] = this._raiz.capas;
         pildora.vidrio.visible = this._cristal && this._caja.visible;
         burbuja.vidrio.visible = this._cristal && this._caja.visible && this.burbuja.visible;
         // El tinte solo se ve con la fila a la vista (en el asomo no se tiñe).
@@ -161,6 +193,10 @@ class BotonPanel extends PanelMenu.Button {
         burbuja.tinte.visible = this._caja.visible && this.burbuja.visible;
         pildora.luz.visible = this._luz && this._caja.visible;
         burbuja.luz.visible = this._luz && this._caja.visible && this.burbuja.visible;
+        // El círculo del celular no está en la fila que tapa el asomo: se ve siempre que esté.
+        telefono.vidrio.visible = this._cristal && this.burbujaTelefono.visible;
+        telefono.tinte.visible = false;
+        telefono.luz.visible = this._luz && this.burbujaTelefono.visible;
     }
 
     // ───────────────────────── Asomarse a la vista de al lado ─────────────────────────
@@ -271,7 +307,12 @@ class BotonPanel extends PanelMenu.Button {
         if (privacidadVisible && principal === ACTIVIDADES.LLAMADA)
             privacidadVisible = {...privacidadVisible, microfono: false};
         this.pildora.establecerPrivacidad(privacidadVisible);
-        this.burbuja.actualizar({tipo: secundaria, dispositivo: dispositivos[0] ?? null, pista, audio, temporizador});
+        this.burbuja.actualizar({
+            tipo: secundaria, dispositivo: dispositivos[0] ?? null, pista, audio, temporizador,
+            descarga: datos.descargas?.[0] ?? null,
+        });
+        const telefono = datos.telefono ?? null;
+        this.burbujaTelefono.actualizar({tipo: telefono ? ACTIVIDADES.TELEFONO : null, telefono});
 
         // Color de la canción (si el estilo lo usa, la pista lo trae): en la cápsula y en el
         // círculo, cuando muestran la música. Mientras carga la siguiente, se mantiene.

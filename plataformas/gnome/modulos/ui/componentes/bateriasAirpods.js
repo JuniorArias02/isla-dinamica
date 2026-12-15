@@ -2,11 +2,14 @@
 // SPDX-FileCopyrightText: 2026 JuniorArias02
 
 /**
- * BateriasAirPods — los tres anillos de batería de unos AirPods:
- * izquierdo, derecho y estuche, con un rayo cuando cargan.
+ * BateriasAirPods — los anillos de batería de unos AirPods: izquierdo, derecho y estuche,
+ * con un rayo cuando cargan. Los de diadema (AirPods Max) tienen un solo anillo.
  *
- * También exporta `nivelMostrado()`, que decide qué porcentaje enseñar
- * cuando solo cabe un número (burbuja del panel).
+ * Una pieza sin conexión (apagada, sin batería, lejos, o el estuche cerrado) se apaga en gris
+ * con su último nivel; al volver, su anillo se llena otra vez con un rebote.
+ *
+ * Reexporta del núcleo `nivelMostrado()` (qué porcentaje enseñar cuando solo cabe uno) y
+ * `tieneBateriasDetalladas()`.
  */
 
 import Clutter from 'gi://Clutter';
@@ -15,40 +18,25 @@ import St from 'gi://St';
 
 import {icono, ICONOS} from '../iconos.js';
 import {aparecerConRebote} from '../animaciones.js';
+import {animar} from '../movimiento.js';
 import {IndicadorBateria} from './anilloBateria.js';
+import {COLORES_ARO} from './anilloProgreso.js';
+import {DURACION_CAMBIO_PIEZA_MS, OPACIDAD_PIEZA_DESCONECTADA} from '../../constantes.js';
 
+export {nivelMostrado, tieneBateriasDetalladas} from '../../../nucleo/dominio/airpods.js';
+
+/** Debajo de cada anillo va su nombre o, si no tiene (o no cabe), su icono. */
 const PIEZAS = Object.freeze([
     {clave: 'izquierdo', etiqueta: 'Izq.', etiquetaCorta: 'I'},
     {clave: 'derecho', etiqueta: 'Der.', etiquetaCorta: 'D'},
-    {clave: 'estuche', etiqueta: 'Estuche', etiquetaCorta: null},
+    {clave: 'unico', etiqueta: null, etiquetaCorta: null, iconoPie: ICONOS.AIRPODS_MAX},
+    {clave: 'estuche', etiqueta: 'Estuche', etiquetaCorta: null, iconoPie: ICONOS.ESTUCHE},
 ]);
-
-/**
- * Porcentaje a mostrar cuando solo cabe uno: el auricular con menos batería
- * (es el que se acabará primero). Si no hay datos AAP, la batería de BlueZ.
- * @param {object} dispositivo - {bateria, airpods}
- * @returns {number|null}
- */
-export function nivelMostrado(dispositivo) {
-    const {izquierdo, derecho} = dispositivo?.airpods ?? {};
-    const niveles = [izquierdo?.nivel, derecho?.nivel].filter(n => Number.isFinite(n));
-    if (niveles.length > 0)
-        return Math.min(...niveles);
-    return dispositivo?.bateria ?? null;
-}
-
-/**
- * @param {object|null} airpods - EstadoAirPods del servicio.
- * @returns {boolean} true si hay al menos un dato de batería por pieza.
- */
-export function tieneBateriasDetalladas(airpods) {
-    return Boolean(airpods?.izquierdo || airpods?.derecho || airpods?.estuche);
-}
 
 /** Una pieza: anillo + nombre (+ rayo si carga). */
 const PiezaAirPods = GObject.registerClass(
 class PiezaAirPods extends St.BoxLayout {
-    _init({clave, etiqueta, etiquetaCorta}, compacto) {
+    _init({clave, etiqueta, etiquetaCorta, iconoPie}, compacto) {
         super._init({
             style_class: 'isla-pieza-airpods',
             orientation: Clutter.Orientation.VERTICAL,
@@ -70,7 +58,7 @@ class PiezaAirPods extends St.BoxLayout {
         if (texto) {
             pie.add_child(new St.Label({text: texto, style_class: 'isla-pieza-etiqueta'}));
         } else {
-            pie.add_child(new St.Icon({gicon: icono(ICONOS.ESTUCHE), style_class: 'isla-pieza-icono-estuche'}));
+            pie.add_child(new St.Icon({gicon: icono(iconoPie), style_class: 'isla-pieza-icono-estuche'}));
         }
 
         this.add_child(this._anillo);
@@ -78,14 +66,30 @@ class PiezaAirPods extends St.BoxLayout {
         this._datos = null;
     }
 
-    /** @param {{nivel: number, cargando: boolean}|null} datos */
+    /** @param {{nivel: number|null, cargando: boolean, conectada?: boolean}|null} datos */
     actualizar(datos) {
+        const antes = this._datos;
         this._datos = datos;
         this.visible = Boolean(datos);
         if (!datos)
             return;
-        this._anillo.establecer(datos.nivel);
+        const conectada = datos.conectada !== false;
+        const volvio = conectada && antes?.conectada === false;
+        this._anillo.establecerColorFijo(conectada ? null : COLORES_ARO.GRIS);
+        this._anillo.establecer(datos.nivel, {desdeCero: volvio});
+        if (volvio)
+            aparecerConRebote(this._anillo, {escalaInicial: 0.6});
+        if (!antes || conectada !== (antes.conectada !== false)) {
+            animar(this, {
+                opacity: Math.round(255 * (conectada ? 1 : OPACIDAD_PIEZA_DESCONECTADA)),
+                duration: antes ? DURACION_CAMBIO_PIEZA_MS : 0,
+                mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+            });
+        }
+        // El rayo entra con un rebote al empezar a cargar (meterlo en el estuche).
         this._rayo.visible = datos.cargando;
+        if (datos.cargando && antes && !antes.cargando)
+            aparecerConRebote(this._rayo, {escalaInicial: 0.4});
     }
 
     animarEntrada(retraso) {

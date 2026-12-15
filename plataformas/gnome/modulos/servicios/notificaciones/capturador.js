@@ -42,7 +42,10 @@ import {ICONO_FUENTE_CAPTURAS} from '../../constantes.js';
 import {ajuste, AJUSTES} from '../../ajustes.js';
 import {registrarAviso, registrarDepuracion, registrarError, protegido} from '../../registro.js';
 import {reconocerApp, separarOrigen} from '../../../nucleo/dominio/reconocedorApps.js';
-import {reconocerLlamadaEntrante} from '../../../nucleo/dominio/reconocedorLlamadas.js';
+import {esDeKdeConnect, reconocerLlamadaEntrante} from '../../../nucleo/dominio/reconocedorLlamadas.js';
+import {esComandoTerminado} from '../../../nucleo/dominio/terminal.js';
+import {esAvisoUsbDeGnome} from '../../../nucleo/dominio/usb.js';
+import {esAvisoImpresionDeGnome} from '../../../nucleo/dominio/impresion.js';
 import {bandejaDeNotificaciones} from '../../compat/internosGnome.js';
 
 /**
@@ -63,6 +66,21 @@ const CARPETA_FOTOS = GLib.build_filenamev([GLib.get_user_cache_dir(), 'isla-din
 function esFuenteDeCapturas(fuente) {
     const icono = fuente?.icon;
     return icono instanceof Gio.ThemedIcon && icono.get_names().includes(ICONO_FUENTE_CAPTURAS);
+}
+
+/**
+ * ¿Es un aviso de GNOME que la isla ya da a su manera? 'usb' («X» conectado), 'impresion'
+ * ("Imprimiendo", "Impresión completa"…) o null.
+ * @param {string} titulo
+ * @param {string} cuerpo
+ * @returns {'usb'|'impresion'|null}
+ */
+function avisoRepetidoDeGnome(titulo, cuerpo) {
+    if (esAvisoUsbDeGnome({titulo, cuerpo}))
+        return 'usb';
+    if (esAvisoImpresionDeGnome({titulo}))
+        return 'impresion';
+    return null;
 }
 
 export class CapturadorNotificaciones {
@@ -269,10 +287,14 @@ export class CapturadorNotificaciones {
                     accion.activate();
             } : null;
         };
+        // Del celular (KDE Connect): suena en el celular; desde el PC solo se silencia.
+        const delCelular = Boolean(reconocida) && esDeKdeConnect({nombreApp: nombreFuente, idApp: idAppFuente ?? ''});
         const llamada = reconocida ? {
             esVideo: reconocida.esVideo,
-            contestar: pulsar(reconocida.contestar),
-            rechazar: pulsar(reconocida.rechazar),
+            contestar: delCelular ? null : pulsar(reconocida.contestar),
+            rechazar: delCelular ? null : pulsar(reconocida.rechazar),
+            silenciar: pulsar(reconocida.silenciar),
+            delCelular,
         } : null;
 
         const datos = {
@@ -294,8 +316,12 @@ export class CapturadorNotificaciones {
             silenciosa,
             // Crítica (batería agotándose...): la isla la deja más tiempo.
             critica: notificacion.urgency === MessageTray.Urgency.CRITICAL,
-            // Llamada sonando: {esVideo, contestar, rechazar} (las dos últimas, null si no hay botón).
+            // Llamada sonando: {esVideo, contestar, rechazar, silenciar, delCelular} (los botones, null si no hay).
             llamada,
+            // La terminal terminó un comando (su aviso "Comando completado").
+            terminal: esComandoTerminado({titulo: notificacion.title ?? '', nombreApp: nombreFuente, idApp: idAppFuente ?? ''}),
+            // Avisos de GNOME que la isla ya da a su manera (memoria USB conectada, impresora).
+            avisoRepetido: avisoRepetidoDeGnome(notificacion.title ?? '', texto),
             // Aviso de la herramienta de captura de GNOME (captura hecha o grabación terminada).
             deCapturas: esFuenteDeCapturas(fuente),
             // La captura trae su imagen (St.ImageContent): se usa como miniatura.

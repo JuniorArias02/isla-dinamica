@@ -4,7 +4,7 @@
 //! Icono de la isla en la bandeja (junto al reloj de Windows), como una extensión:
 //!   · Clic izquierdo: ocultar / mostrar la isla.
 //!   · Clic derecho: menú con "Ocultar la isla" (o "Mostrar"), "Ajustes", "Iniciar con
-//!     Windows", el registro de errores y salir.
+//!     Windows", el registro de errores y salir (el menú de la isla no lo tiene).
 
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
@@ -36,10 +36,10 @@ fn texto_ayuda(oculta: bool) -> &'static str {
 pub fn crear(app: &AppHandle) -> tauri::Result<()> {
     let oculta = ventana::oculta_por_usuario();
     let alternar = MenuItem::with_id(app, ID_ALTERNAR, texto_alternar(oculta), true, None::<&str>)?;
-    let ajustes = MenuItem::with_id(app, ID_AJUSTES, "Ajustes (clima y más)…", true, None::<&str>)?;
+    let ajustes = MenuItem::with_id(app, ID_AJUSTES, "Ajustes", true, None::<&str>)?;
     let iniciar = CheckMenuItem::with_id(app, ID_INICIO, "Iniciar con Windows", true, inicio::activo(), None::<&str>)?;
-    let registro_item = MenuItem::with_id(app, ID_REGISTRO, "Abrir el registro de errores", true, None::<&str>)?;
-    let salir = MenuItem::with_id(app, ID_SALIR, "Salir de la Isla Dinámica", true, None::<&str>)?;
+    let registro_item = MenuItem::with_id(app, ID_REGISTRO, "Registro de errores", true, None::<&str>)?;
+    let salir = MenuItem::with_id(app, ID_SALIR, "Salir", true, None::<&str>)?;
     let menu = Menu::with_items(
         app,
         &[

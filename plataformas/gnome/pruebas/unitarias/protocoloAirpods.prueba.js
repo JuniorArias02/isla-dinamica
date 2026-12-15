@@ -13,6 +13,7 @@ import {
     POSICIONES,
     MODOS_RUIDO,
 } from '../../modulos/servicios/airpods/protocolo.js';
+import {PIEZA_DESCONECTADA} from '../../nucleo/dominio/airpods.js';
 
 const paquete = (...bytes) => Uint8Array.from(bytes);
 
@@ -33,12 +34,13 @@ ejecutar('Protocolo AirPods (AAP)', async () => {
         });
     });
 
-    await prueba('batería: se ignoran las piezas desconectadas', () => {
+    await prueba('batería: la pieza desconectada lo dice (para pintarla en gris)', () => {
         const resultado = interpretarPaquete(paquete(
             0x04, 0x00, 0x04, 0x00, 0x04, 0x00, 0x02,
             0x04, 0x01, 80, 0x02, 0x01,
-            0x08, 0x01, 0, 0x04, 0x01));    // estuche desconectado
-        igual(Object.keys(resultado.componentes), ['izquierdo']);
+            0x02, 0x01, 0xFF, 0x04, 0x01));  // derecho desconectado (sin batería)
+        igual(resultado.componentes.izquierdo, {nivel: 80, cargando: false});
+        igual(resultado.componentes.derecho, PIEZA_DESCONECTADA);
     });
 
     await prueba('batería: un paquete cortado no rompe nada', () => {

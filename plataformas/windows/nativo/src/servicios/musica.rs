@@ -6,9 +6,14 @@
 //! usa el recuadro multimedia de Windows 11): Spotify, Chrome, Edge, Brave, el reproductor...
 //!
 //! Sin sondeo: se escuchan los eventos de Windows
-//!   · gestor: CurrentSessionChanged (cambia la app que suena)
+//!   · gestor: CurrentSessionChanged (cambia la app que suena) y SessionsChanged (se abre o
+//!     se cierra un reproductor)
 //!   · sesión: MediaPropertiesChanged, PlaybackInfoChanged, TimelinePropertiesChanged
 //! y en cada uno se manda a la interfaz el evento `musica` con la pista completa.
+//!
+//! Con varios reproductores, la pista lleva `fuentes` (id, nombre, si suena y cuál se ve) y
+//! la isla puede elegir cuál mostrar (`elegir_fuente`), como en Ubuntu. Si el elegido se
+//! cierra, se vuelve al que Windows considera actual.
 
 use serde_json::Value;
 use std::sync::Mutex;
@@ -25,7 +30,7 @@ pub fn ultima() -> Value {
 }
 
 #[cfg(windows)]
-pub use windows_impl::{accion, iniciar, ir_a_posicion, mostrar_reproductor};
+pub use windows_impl::{accion, elegir_fuente, iniciar, ir_a_posicion, mostrar_reproductor};
 
 #[cfg(not(windows))]
 pub fn iniciar(_app: AppHandle) {}
@@ -35,6 +40,8 @@ pub fn accion(_accion: &str) {}
 pub fn ir_a_posicion(_posicion_ms: i64) {}
 #[cfg(not(windows))]
 pub fn mostrar_reproductor() {}
+#[cfg(not(windows))]
+pub fn elegir_fuente(_id: String) {}
 
 #[cfg(windows)]
 mod windows_impl {
@@ -64,6 +71,8 @@ mod windows_impl {
         quitar_suscripciones: Vec<Box<dyn FnOnce() + Send>>,
         /// Portada ya leída de la pista actual (clave: app + título + artista).
         portada: Option<(String, Option<String>)>,
+        /// Reproductor que eligió el usuario en la isla (su AppUserModelId), si sigue abierto.
+        elegida: Option<String>,
     }
 
     static ESTADO: OnceLock<Mutex<Estado>> = OnceLock::new();
@@ -84,7 +93,18 @@ mod windows_impl {
                 });
                 Ok(())
             }))?;
-            let _ = ESTADO.set(Mutex::new(Estado { app, gestor, quitar_suscripciones: Vec::new(), portada: None }));
+            // Evento del gestor · SessionsChanged: se abre o se cierra un reproductor.
+            gestor.SessionsChanged(&TypedEventHandler::new(|_, _| {
+                comun::protegido("música: cambian los reproductores", || {
+                    suscribir_sesion_actual();
+                    enviar(Portada::LaGuardada);
+                    Ok(())
+                });
+                Ok(())
+            }))?;
+            let _ = ESTADO.set(Mutex::new(Estado {
+                app, gestor, quitar_suscripciones: Vec::new(), portada: None, elegida: None,
+            }));
             suscribir_sesion_actual();
             enviar(Portada::Releer);
             registro::info("Música: escuchando a Windows.");
@@ -98,7 +118,7 @@ mod windows_impl {
         for quitar in estado.quitar_suscripciones.drain(..) {
             quitar();
         }
-        let Ok(sesion) = estado.gestor.GetCurrentSession() else { return };
+        let Some(sesion) = seguida(&estado) else { return };
         let mut quitar: Vec<Box<dyn FnOnce() + Send>> = Vec::new();
 
         // Eventos de la sesión · MediaPropertiesChanged (pista), PlaybackInfoChanged
@@ -148,7 +168,7 @@ mod windows_impl {
     fn enviar(portada: Portada) {
         let (app, sesion) = {
             let Some(estado) = estado() else { return };
-            (estado.app.clone(), estado.gestor.GetCurrentSession().ok())
+            (estado.app.clone(), seguida(&estado))
         };
         let datos = match sesion {
             Some(sesion) => leer(&sesion, portada).unwrap_or_else(|error| {
@@ -195,6 +215,7 @@ mod windows_impl {
 
         let clave = format!("{id_app}|{titulo}|{artista}");
         let portada = portada_de(&clave, &propiedades, releer);
+        let fuentes = fuentes(&id_app);
 
         Ok(json!({
             "aplicacion": comun::nombre_amigable(&id_app),
@@ -210,7 +231,57 @@ mod windows_impl {
             "puedeAnterior": controles.IsPreviousEnabled().unwrap_or(false),
             "puedeAlternar": controles.IsPlayPauseToggleEnabled().unwrap_or(false),
             "puedeBuscar": controles.IsPlaybackPositionEnabled().unwrap_or(false) && duracion_ms > 0,
+            "fuentes": fuentes,
         }))
+    }
+
+    /// La sesión que se muestra: la elegida si sigue abierta; si no, la actual de Windows.
+    fn seguida(estado: &Estado) -> Option<Sesion> {
+        if let Some(elegida) = &estado.elegida {
+            if let Ok(sesiones) = estado.gestor.GetSessions() {
+                for sesion in sesiones {
+                    if sesion.SourceAppUserModelId().ok().map(|id| id.to_string()).as_deref() == Some(elegida.as_str()) {
+                        return Some(sesion);
+                    }
+                }
+            }
+        }
+        estado.gestor.GetCurrentSession().ok()
+    }
+
+    /// Los reproductores abiertos (solo si hay más de uno): `[{id, nombre, reproduciendo, elegida}]`.
+    fn fuentes(id_seguida: &str) -> Value {
+        let Some(estado) = estado() else { return Value::Array(Vec::new()) };
+        let Ok(sesiones) = estado.gestor.GetSessions() else { return Value::Array(Vec::new()) };
+        let lista: Vec<Value> = sesiones
+            .into_iter()
+            .filter_map(|sesion| {
+                let id = sesion.SourceAppUserModelId().ok()?.to_string();
+                let suena = sesion
+                    .GetPlaybackInfo()
+                    .and_then(|info| info.PlaybackStatus())
+                    .map(|estado| estado == EstadoReproduccion::Playing)
+                    .unwrap_or(false);
+                Some(json!({
+                    "id": id,
+                    "nombre": comun::nombre_amigable(&id),
+                    "reproduciendo": suena,
+                    "elegida": id == id_seguida,
+                }))
+            })
+            .collect();
+        if lista.len() > 1 { Value::Array(lista) } else { Value::Array(Vec::new()) }
+    }
+
+    /// Muestra otro reproductor (el de `id`) en la isla.
+    pub fn elegir_fuente(id: String) {
+        {
+            let Some(mut estado) = estado() else { return };
+            estado.elegida = Some(id);
+            estado.portada = None;
+        }
+        suscribir_sesion_actual();
+        enviar(Portada::Releer);
     }
 
     /// Portada como `data:` URL. Se lee al cambiar los datos de la pista (es lo más costoso);
@@ -245,7 +316,8 @@ mod windows_impl {
     }
 
     fn sesion_actual() -> Option<Sesion> {
-        estado()?.gestor.GetCurrentSession().ok()
+        let estado = estado()?;
+        seguida(&estado)
     }
 
     /// `alternar`, `siguiente` o `anterior`.

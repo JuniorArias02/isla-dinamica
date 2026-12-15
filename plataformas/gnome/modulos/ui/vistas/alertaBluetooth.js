@@ -5,13 +5,16 @@
  * AlertaBluetooth — contenido de la tarjeta al conectar o desconectar
  * unos auriculares: icono grande, nombre, estado y batería.
  * Con AirPods (protocolo AAP) muestra tres anillos: izquierdo, derecho y estuche.
+ * Si se sabe el modelo, su icono (con palito, Pro o de diadema) y su nombre:
+ * "AirPods 3 · Conectados".
  */
 
 import Clutter from 'gi://Clutter';
 import GObject from 'gi://GObject';
 import St from 'gi://St';
 
-import {icono, ICONOS} from '../iconos.js';
+import {icono, iconoDeAudifonos} from '../iconos.js';
+import {modeloVisible} from '../../../nucleo/dominio/airpods.js';
 import {aparecerConRebote, deslizarEntrada} from '../animaciones.js';
 import {IndicadorBateria} from '../componentes/anilloBateria.js';
 import {BateriasAirPods, tieneBateriasDetalladas} from '../componentes/bateriasAirpods.js';
@@ -21,10 +24,11 @@ class AlertaBluetooth extends St.BoxLayout {
     _init() {
         super._init({style_class: 'isla-alerta isla-alerta-bluetooth'});
 
+        this._icono = new St.Icon({gicon: icono(iconoDeAudifonos(null)), style_class: 'isla-alerta-icono'});
         this._cajaIcono = new St.Bin({
             style_class: 'isla-alerta-icono-caja',
             y_align: Clutter.ActorAlign.CENTER,
-            child: new St.Icon({gicon: icono(ICONOS.AURICULARES), style_class: 'isla-alerta-icono'}),
+            child: this._icono,
         });
 
         this._textos = new St.BoxLayout({
@@ -49,13 +53,15 @@ class AlertaBluetooth extends St.BoxLayout {
     }
 
     /**
-     * @param {object} datos - {titulo, detalle, conectado, bateria, airpods}
+     * @param {object} datos - {titulo, detalle, conectado, bateria, airpods, modelo}
      */
     actualizar(datos) {
         const detalleAnterior = this._baterias.visible;
         this._datos = datos;
         this._titulo.text = datos.titulo;
-        this._detalle.text = datos.detalle;
+        const modelo = modeloVisible(datos.titulo, datos.modelo ?? null);
+        this._detalle.text = modelo ? `${modelo} · ${datos.detalle}` : datos.detalle;
+        this._icono.gicon = icono(iconoDeAudifonos(datos.modelo ?? null));
 
         this.remove_style_class_name('conectado');
         this.remove_style_class_name('desconectado');

@@ -1,0 +1,109 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-FileCopyrightText: 2026 JuniorArias02 */
+
+/*
+ * Estilo Sólido (ver ui/estilos/estilos.js), el mismo de Ubuntu: material oscuro y plano, con
+ * profundidad. El fondo es un poco más claro arriba y más oscuro abajo, con un filo apenas
+ * visible. Sin vidrio ni brillos. La música lo tiñe con un lavado del color de la portada,
+ * más presente arriba (--isla-tinte-arriba / --isla-tinte-abajo).
+ *
+ * Todas sus reglas cuelgan de `.isla-estilo-solido`. Cada tema de color solo cambia los dos
+ * colores del fondo (--solido-arriba / --solido-abajo); Obsidiana es el de por defecto.
+ */
+
+.isla-estilo-solido {
+    --solido-arriba: #18181b;
+    --solido-abajo: #09090b;
+}
+
+.isla-estilo-solido.isla-tema-grafito {
+    --solido-arriba: #2c2c30;
+    --solido-abajo: #1b1b1e;
+}
+
+.isla-estilo-solido.isla-tema-pizarra {
+    --solido-arriba: #252d38;
+    --solido-abajo: #141920;
+}
+
+.isla-estilo-solido.isla-tema-nord {
+    --solido-arriba: #3b4252;
+    --solido-abajo: #2a303b;
+}
+
+.isla-estilo-solido.isla-tema-bosque {
+    --solido-arriba: #17291f;
+    --solido-abajo: #0a1510;
+}
+
+.isla-estilo-solido.isla-tema-espresso {
+    --solido-arriba: #2d211b;
+    --solido-abajo: #17100c;
+}
+
+.isla-estilo-solido.isla-tema-ciruela {
+    --solido-arriba: #2e2233;
+    --solido-abajo: #18121b;
+}
+
+/* ───── Cápsula, círculo, isla abierta y menú ───── */
+
+.isla-estilo-solido .isla-forma,
+.isla-estilo-solido .isla-burbuja {
+    background:
+        linear-gradient(180deg, var(--isla-tinte-arriba), var(--isla-tinte-abajo)),
+        linear-gradient(180deg, var(--solido-arriba), var(--solido-abajo));
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09), 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+
+.isla-estilo-solido .isla-menu {
+    background: linear-gradient(180deg, var(--solido-arriba), var(--solido-abajo));
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.10), 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+
+/* ───── Botones y tarjetas internas ───── */
+
+/* Controles de la música y demás botones redondos: círculos oscuros. */
+.isla-estilo-solido .isla-boton-control {
+    background-color: rgba(255, 255, 255, 0.07);
+}
+
+.isla-estilo-solido .isla-boton-control:hover {
+    background-color: rgba(255, 255, 255, 0.14);
+}
+
+/* Reproducir/pausa: el círculo más grande. */
+.isla-estilo-solido .isla-boton-control-grande {
+    background-color: rgba(255, 255, 255, 0.12);
+}
+
+.isla-estilo-solido .isla-boton-control-grande:hover {
+    background-color: rgba(255, 255, 255, 0.20);
+}
+
+.isla-estilo-solido .isla-boton-claro {
+    background-color: rgba(255, 255, 255, 0.08);
+}
+
+.isla-estilo-solido .isla-boton-claro:hover {
+    background-color: rgba(255, 255, 255, 0.15);
+}
+
+/* Barra de la canción: canal más suave. */
+.isla-estilo-solido .isla-barra-progreso {
+    background-color: rgba(255, 255, 255, 0.12);
+}
+
+/* Filas y tarjetas: un gris apenas más claro que el fondo. */
+.isla-estilo-solido .isla-fila-notificacion,
+.isla-estilo-solido .isla-tarjeta {
+    background-color: rgba(255, 255, 255, 0.06);
+}
+
+.isla-estilo-solido .isla-fila-notificacion:hover {
+    background-color: rgba(255, 255, 255, 0.10);
+}
+
+.isla-estilo-solido .isla-calendario-celda:hover {
+    background-color: rgba(255, 255, 255, 0.06);
+}

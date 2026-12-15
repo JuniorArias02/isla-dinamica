@@ -11,10 +11,35 @@
  *   Windows (ui/movimiento.js) → una curva CSS `linear(...)` con `muestrasResorte()`.
  */
 
-import {AMPLITUD_ASENTADO_RESORTE, DURACION_MAXIMA_RESORTE_MS} from '../constantes.js';
+import {
+    AJUSTE_MOVIMIENTOS, AMPLITUD_ASENTADO_RESORTE, DURACION_MAXIMA_RESORTE_MS, MOVIMIENTOS, VELOCIDAD_MOVIMIENTO,
+} from '../constantes.js';
 
 /** Por encima de esto la fórmula se haría infinita (ver posicionResorte). */
 const AMORTIGUACION_MAXIMA = 0.999;
+
+/** Por debajo de esto el resorte casi no se detiene. */
+const AMORTIGUACION_MINIMA = 0.2;
+
+/**
+ * Un resorte de RESORTES según los ajustes del usuario: el estilo de movimiento y la velocidad.
+ * Valores desconocidos cuentan como "equilibrado" y velocidad normal.
+ * @param {{respuesta: number, amortiguacion: number}} resorte
+ * @param {string} [movimiento] - Uno de MOVIMIENTOS.
+ * @param {number} [velocidad] - Porcentaje (VELOCIDAD_MOVIMIENTO).
+ * @returns {{respuesta: number, amortiguacion: number}}
+ */
+export function ajustarResorte(resorte, movimiento = MOVIMIENTOS.EQUILIBRADO, velocidad = VELOCIDAD_MOVIMIENTO.NORMAL) {
+    const ajuste = AJUSTE_MOVIMIENTOS[movimiento] ?? AJUSTE_MOVIMIENTOS[MOVIMIENTOS.EQUILIBRADO];
+    const porcentaje = Number.isFinite(velocidad)
+        ? Math.min(VELOCIDAD_MOVIMIENTO.MAXIMA, Math.max(VELOCIDAD_MOVIMIENTO.MINIMA, velocidad))
+        : VELOCIDAD_MOVIMIENTO.NORMAL;
+    const amortiguacion = Math.max(resorte.amortiguacion * ajuste.factorAmortiguacion, ajuste.amortiguacionMinima);
+    return {
+        respuesta: resorte.respuesta * ajuste.factorRespuesta * VELOCIDAD_MOVIMIENTO.NORMAL / porcentaje,
+        amortiguacion: Math.min(1, Math.max(AMORTIGUACION_MINIMA, amortiguacion)),
+    };
+}
 
 /**
  * Tiempo (ms) que tarda un resorte en asentarse (su vaivén baja de AMPLITUD_ASENTADO_RESORTE).

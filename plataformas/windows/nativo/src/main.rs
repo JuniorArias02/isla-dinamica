@@ -15,6 +15,8 @@ mod preferencias;
 mod registro;
 mod servicios;
 mod ventana;
+mod widget_musica;
+mod wmi;
 
 use tauri::Manager;
 
@@ -40,14 +42,30 @@ fn main() {
             comandos::abrir_ajustes,
             comandos::abrir_evento,
             comandos::cerrar_evento,
-            comandos::abrir_registro,
             comandos::salir,
             comandos::ocultar_isla,
             comandos::musica_estado,
             comandos::musica_accion,
             comandos::musica_posicion,
             comandos::musica_mostrar,
+            comandos::musica_elegir_fuente,
             comandos::energia_estado,
+            comandos::sistema_leer,
+            comandos::portapapeles_leer,
+            comandos::portapapeles_escribir,
+            comandos::portapapeles_archivos,
+            comandos::bandeja_escribir_copiado,
+            comandos::bandeja_olvidar_copiado,
+            comandos::bandeja_archivos_describir,
+            comandos::bandeja_archivos_mostrar,
+            comandos::bandeja_archivos_sacar,
+            comandos::isla_tomar_teclado,
+            comandos::atajo_establecer,
+            comandos::controles_estado,
+            comandos::audifonos_conectados,
+            comandos::controles_accion,
+            comandos::controles_vigilar,
+            comandos::controles_conectar_red,
             comandos::notificacion_abrir,
             comandos::notificaciones_solo_isla,
             comandos::abrir_respuesta,
@@ -58,6 +76,21 @@ fn main() {
             comandos::respuestas_programa,
             comandos::respuestas_activar,
             comandos::respuestas_abrir_complemento,
+            comandos::apps_leer,
+            comandos::apps_abrir,
+            comandos::pantallas_leer,
+            comandos::pantallas_cambiar_modo,
+            comandos::red_estado,
+            comandos::usb_expulsar,
+            comandos::telefono_celulares,
+            comandos::telefono_enviar,
+            comandos::widget_musica_mostrar,
+            comandos::widget_musica_ocultar,
+            comandos::widget_musica_arrastrar,
+            comandos::widget_musica_tamano,
+            comandos::volumen_app_establecer,
+            comandos::volumen_app_silenciar,
+            comandos::usb_abrir,
         ])
         .setup(|app| {
             let manejador = app.handle().clone();
@@ -71,12 +104,20 @@ fn main() {
                 registro::error("bandeja", error);
             }
             // Cada servicio en su hilo: si uno falla en este equipo, los demás siguen.
+            servicios::atajo::iniciar(manejador.clone());
             servicios::musica::iniciar(manejador.clone());
             servicios::energia::iniciar(manejador.clone());
+            servicios::controles::iniciar(manejador.clone());
+            servicios::audifonos::iniciar(manejador.clone());
             servicios::volumen::iniciar(manejador.clone());
             servicios::portapapeles::iniciar(manejador.clone());
+            servicios::descargas::iniciar(manejador.clone());
             servicios::notificaciones::iniciar(manejador.clone());
             servicios::respuestas::iniciar(manejador.clone());
+            servicios::red::iniciar(manejador.clone());
+            servicios::usb::iniciar(manejador.clone());
+            servicios::guardar_copiado::iniciar();
+            servicios::impresion::iniciar(manejador.clone());
             ventana::vigilar(manejador);
             Ok(())
         })

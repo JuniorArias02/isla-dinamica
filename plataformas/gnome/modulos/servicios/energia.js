@@ -57,8 +57,15 @@ export class MonitorEnergia {
     /**
      * @param {Function} alEvento - Recibe (evento, {porcentaje, cargando, llena, minutosRestantes}).
      */
-    constructor(alEvento) {
+    /**
+     * @param {Function} alEvento - Recibe (evento, datos) al enchufar o desenchufar.
+     * @param {Function} [alCambiarNivel] - Recibe {porcentaje, cargando, llena, minutosRestantes} (o null sin batería)
+     *   al empezar y cada vez que cambian (centro de control).
+     */
+    constructor(alEvento, alCambiarNivel) {
         this._alEvento = alEvento;
+        this._alCambiarNivel = alCambiarNivel;
+        this._nivel = null;
         this._proxy = null;
         this._idPropiedades = 0;
         this._cancelable = new Gio.Cancellable();
@@ -77,13 +84,18 @@ export class MonitorEnergia {
 
         if (this._proxy.Type !== TIPO_BATERIA || !this._proxy.IsPresent) {
             registrarInfo('Energía: el equipo no tiene batería; no hay avisos de cargador.');
+            this._avisarNivel(null);
             return;
         }
 
         this._enchufado = this._calcularEnchufado(this._proxy.State, null);
         // Señal org.freedesktop.DBus.Properties.PropertiesChanged (g-properties-changed).
         this._idPropiedades = this._proxy.connect('g-properties-changed',
-            protegido('energía: cambio en UPower', () => this._alCambiar()));
+            protegido('energía: cambio en UPower', () => {
+                this._alCambiar();
+                this._avisarNivel(this._leerNivel());
+            }));
+        this._avisarNivel(this._leerNivel());
         registrarInfo(`Energía lista: ${Math.round(this._proxy.Percentage)} %, ${this._enchufado ? 'enchufado' : 'con batería'}.`);
     }
 
@@ -94,9 +106,40 @@ export class MonitorEnergia {
         this._idPropiedades = 0;
         this._proxy = null;
         this._alEvento = null;
+        this._alCambiarNivel = null;
     }
 
     // ───────────────────────── Métodos privados ─────────────────────────
+
+    /**
+     * @returns {{porcentaje: number, cargando: boolean, llena: boolean, minutosRestantes: number|null}}
+     *   minutosRestantes: para llenarse (cargando) o para vaciarse (con batería); null si UPower no lo sabe.
+     */
+    _leerNivel() {
+        const estado = this._proxy.State;
+        const cargando = estado === ESTADOS_UPOWER.CARGANDO || estado === ESTADOS_UPOWER.CARGA_PENDIENTE;
+        const segundos = cargando ? this._proxy.TimeToFull : this._proxy.TimeToEmpty;
+        return {
+            porcentaje: Math.round(this._proxy.Percentage),
+            cargando,
+            llena: estado === ESTADOS_UPOWER.LLENA,
+            minutosRestantes: segundos > 0 ? Math.round(segundos / 60) : null,
+        };
+    }
+
+    /** Avisa del nivel solo si cambió lo que se ve (UPower emite muchos cambios pequeños). */
+    _avisarNivel(nivel) {
+        const igual = nivel !== null && ['porcentaje', 'cargando', 'llena', 'minutosRestantes']
+            .every(clave => nivel[clave] === this._nivel?.[clave]);
+        if (igual)
+            return;
+        this._nivel = nivel;
+        try {
+            this._alCambiarNivel?.(nivel);
+        } catch (error) {
+            registrarError('energía: avisar el nivel', error);
+        }
+    }
 
     /**
      * ¿Está el cargador enchufado según el estado de UPower?

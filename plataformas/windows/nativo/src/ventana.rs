@@ -12,6 +12,16 @@
 //! miran cada INTERVALO_PANTALLA_COMPLETA_MS dentro del mismo hilo (sin hilo propio). La
 //! ventana en primer plano solo se avisa cuando cambia (ella o su título), y su título nunca
 //! va al registro.
+//!
+//! En ese mismo hilo, sin sondeos aparte (Windows no avisa de esto a una ventana sin bucle de
+//! mensajes propio):
+//!   · Bloq Mayús, en cada vuelta del puntero: solo su estado (GetKeyState), nunca las teclas.
+//!     Evento `mayusculas` {activas}, solo al cambiar.
+//!   · Cada segundo, si el equipo lleva INACTIVO_MS sin teclado ni ratón (GetLastInputInfo: solo
+//!     cuándo fue la última vez, nunca qué). Evento `inactividad` {inactivo}, para el descanso
+//!     de la vista.
+//!   · Cada segundo, las pantallas enchufadas y su modo (servicios/pantallas.rs). Evento
+//!     `pantallas`, solo al cambiar.
 
 use serde::Deserialize;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -19,11 +29,14 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, WebviewWindow};
 
+use crate::servicios::pantallas;
 use crate::{bandeja, preferencias, registro};
 
 pub const ETIQUETA: &str = "isla";
 const INTERVALO_PUNTERO_MS: u64 = 33;
 const INTERVALO_PANTALLA_COMPLETA_MS: u64 = 1000;
+/// Sin teclado ni ratón este tiempo, el usuario dejó el equipo (DESCANSO_VISTA.INACTIVO_MS).
+const INACTIVO_MS: u32 = 5 * 60 * 1000;
 
 /// Zona que recibe clics, en píxeles lógicos de la ventana (la informa la interfaz).
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
@@ -141,14 +154,44 @@ pub fn vigilar(app: AppHandle) {
             };
             let mut dejando_pasar: Option<bool> = None;
             let mut pulsado_antes = false;
+            // Para el registro (por si la bandeja no recibe un arrastre): el botón se apretó
+            // fuera de la isla y el puntero entró en ella sin soltarlo (una vez por arrastre).
+            let mut apretado_fuera = false;
+            let mut arrastre_anotado = false;
             let mut oculta_por_pantalla_completa = false;
             let mut ultima_revision = Instant::now() - Duration::from_secs(10);
             let mut al_frente_antes: Option<sistema::VentanaAlFrente> = None;
+            let mut mayusculas_antes: Option<bool> = None;
+            let mut inactivo_antes = false;
+            let mut pantallas_antes: Option<String> = None;
+            let avisar = |evento: &str, datos: serde_json::Value| {
+                if let Err(error) = app.emit_to(ETIQUETA, evento, datos) {
+                    registro::error(&format!("ventana: avisar {evento}"), error);
+                }
+            };
             loop {
                 std::thread::sleep(Duration::from_millis(INTERVALO_PUNTERO_MS));
 
+                let mayusculas = sistema::mayusculas_activas();
+                if mayusculas_antes.is_some_and(|antes| antes != mayusculas) {
+                    avisar("mayusculas", serde_json::json!({"activas": mayusculas}));
+                }
+                mayusculas_antes = Some(mayusculas);
+
                 if ultima_revision.elapsed() >= Duration::from_millis(INTERVALO_PANTALLA_COMPLETA_MS) {
                     ultima_revision = Instant::now();
+
+                    let inactivo = sistema::ms_sin_actividad().is_some_and(|ms| ms >= INACTIVO_MS);
+                    if inactivo != inactivo_antes {
+                        inactivo_antes = inactivo;
+                        avisar("inactividad", serde_json::json!({"inactivo": inactivo}));
+                    }
+
+                    let firma = pantallas::firma();
+                    if pantallas_antes.as_ref().is_some_and(|antes| *antes != firma) {
+                        avisar("pantallas", serde_json::Value::Null);
+                    }
+                    pantallas_antes = Some(firma);
 
                     let al_frente = sistema::ventana_al_frente();
                     if al_frente.is_some() && al_frente != al_frente_antes {
@@ -175,6 +218,7 @@ pub fn vigilar(app: AppHandle) {
                         if let Err(error) = resultado {
                             registro::error("ventana: pantalla completa", error);
                         }
+                        crate::widget_musica::por_pantalla_completa(&app, completa);
                         registro::info(if completa { "Pantalla completa: isla oculta." } else { "Fin de la pantalla completa: isla visible." });
                     }
                 }
@@ -203,6 +247,14 @@ pub fn vigilar(app: AppHandle) {
                         registro::error("ventana: avisar clic fuera", error);
                     }
                 }
+                if pulsado && !pulsado_antes {
+                    apretado_fuera = !dentro;
+                    arrastre_anotado = false;
+                }
+                if pulsado && apretado_fuera && dentro && !arrastre_anotado {
+                    arrastre_anotado = true;
+                    registro::info("Bandeja: el puntero entró en la isla con el botón apretado (¿un arrastre?).");
+                }
                 pulsado_antes = pulsado;
             }
         })
@@ -223,7 +275,9 @@ mod sistema {
     pub use super::VentanaAlFrente;
     use crate::servicios::comun::ejecutable_de_proceso;
     use windows::Win32::Foundation::POINT;
-    use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON};
+    use windows::Win32::UI::Input::KeyboardAndMouse::{
+        GetAsyncKeyState, GetKeyState, GetLastInputInfo, LASTINPUTINFO, VK_CAPITAL, VK_LBUTTON, VK_RBUTTON,
+    };
     use windows::Win32::UI::Shell::{SHQueryUserNotificationState, QUNS_BUSY, QUNS_PRESENTATION_MODE, QUNS_RUNNING_D3D_FULL_SCREEN};
     use windows::Win32::UI::WindowsAndMessaging::{GetCursorPos, GetForegroundWindow, GetWindowTextW, GetWindowThreadProcessId};
 
@@ -254,6 +308,21 @@ mod sistema {
         unsafe { GetAsyncKeyState(VK_LBUTTON.0 as i32) < 0 || GetAsyncKeyState(VK_RBUTTON.0 as i32) < 0 }
     }
 
+    /// Bloq Mayús encendido (solo su estado: el bit de "activada", nunca las teclas).
+    pub fn mayusculas_activas() -> bool {
+        unsafe { GetKeyState(VK_CAPITAL.0 as i32) & 1 == 1 }
+    }
+
+    /// Milisegundos desde el último uso del teclado o el ratón (solo cuándo, nunca qué).
+    pub fn ms_sin_actividad() -> Option<u32> {
+        use windows::Win32::System::SystemInformation::GetTickCount;
+        let mut ultima = LASTINPUTINFO { cbSize: std::mem::size_of::<LASTINPUTINFO>() as u32, dwTime: 0 };
+        if !unsafe { GetLastInputInfo(&mut ultima) }.as_bool() {
+            return None;
+        }
+        Some(unsafe { GetTickCount() }.wrapping_sub(ultima.dwTime))
+    }
+
     /// Un juego, un vídeo o una presentación a pantalla completa.
     pub fn hay_pantalla_completa() -> bool {
         match unsafe { SHQueryUserNotificationState() } {
@@ -277,5 +346,11 @@ mod sistema {
     }
     pub fn hay_pantalla_completa() -> bool {
         false
+    }
+    pub fn mayusculas_activas() -> bool {
+        false
+    }
+    pub fn ms_sin_actividad() -> Option<u32> {
+        None
     }
 }

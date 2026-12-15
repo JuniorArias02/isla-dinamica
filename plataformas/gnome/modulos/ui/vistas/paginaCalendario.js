@@ -2,19 +2,24 @@
 // SPDX-FileCopyrightText: 2026 JuniorArias02
 
 /**
- * PaginaCalendario — el mes actual y los próximos eventos.
+ * PaginaCalendario — hoy en grande con los próximos eventos, y el mes.
  *
- *   NOVIEMBRE                      HOY
- *   L  M  X  J  V  S  D            ▍ Reunión de equipo
- *                     1            ▍ 5:00 p. m.
- *   2  3  4  5  6  7  8            MAÑANA
- *   …     (19)  ·                  ▍ Cumpleaños de Ana
- *                                  ▍ Todo el día
+ *   ┌ DICIEMBRE   (+) ┐   L  M  X  J  V  S  D
+ *   │ 2026            │   ────────────────────
+ *   │ 4               │      1  2  3 (4) 5  6
+ *   │ Viernes         │   7  8  9 10 11 12 13
+ *   │ ─────────────── │   14 15 ·16 …
+ *   │ HOY             │
+ *   │ ▍Reunión        │
+ *   │ ▍5:00 p. m.     │
+ *   │ Faltan 12 días ×│   cuenta regresiva (si se marcó al crear un evento)
+ *   └ Navidad         ┘
  *
  * - Hoy va en un círculo rojo; los días con eventos llevan un punto debajo.
  * - Solo se listan eventos que aún no terminaron, de hoy a una semana.
  * - Tocar un día (o el "+" junto al mes) abre "Nuevo evento" con ese día.
- * - Tocar la lista de eventos abre la app Calendario.
+ * - Tocar la tarjeta de hoy (el día y los eventos) abre la app Calendario.
+ * - Abajo, la cuenta regresiva más cercana ("Faltan 12 días" · título); la × la quita.
  *
  * Es la página de la hora: se abre cuando la cápsula muestra la hora.
  */
@@ -27,7 +32,9 @@ import Shell from 'gi://Shell';
 import St from 'gi://St';
 
 import {protegido} from '../../registro.js';
+import {AJUSTES, ajuste, alCambiarAjuste, dejarDeEscucharAjustes} from '../../ajustes.js';
 import {diasConEventos, elegirProximos} from '../../../nucleo/dominio/eventos.js';
+import {proximaCuentaRegresiva} from '../../../nucleo/dominio/cuentaRegresiva.js';
 import {ICONOS, icono} from '../iconos.js';
 
 /** Letras de los días (domingo primero) con el mismo contexto de traducción que GNOME. */
@@ -69,18 +76,18 @@ class PaginaCalendario extends St.BoxLayout {
      * @param {object} opciones
      * @param {Function} opciones.alAbrir - Abre la app Calendario.
      * @param {Function} opciones.alNuevoEvento - Abre "Nuevo evento" (recibe el día, un Date).
+     * @param {Function} opciones.alQuitarCuentaRegresiva - Quita una cuenta regresiva (su línea guardada).
      */
-    _init({alAbrir, alNuevoEvento}) {
+    _init({alAbrir, alNuevoEvento, alQuitarCuentaRegresiva}) {
         super._init({style_class: 'isla-pagina isla-pagina-calendario'});
 
         const abrir = protegido('calendario: abrir la app', () => alAbrir());
         this._nuevoEvento = protegido('calendario: nuevo evento', dia => alNuevoEvento(dia));
 
-        // Mes
-        this._mes = new St.BoxLayout({
-            style_class: 'isla-calendario-mes',
+        // Hoy (izquierda): mes y "+", y debajo el año, el día en grande y los próximos eventos.
+        const tarjetaHoy = new St.BoxLayout({
+            style_class: 'isla-baldosa isla-calendario-hoy',
             orientation: Clutter.Orientation.VERTICAL,
-            y_align: Clutter.ActorAlign.START,
         });
         this._nombreMes = new St.Label({
             style_class: 'isla-calendario-nombre-mes',
@@ -97,32 +104,47 @@ class PaginaCalendario extends St.BoxLayout {
         const cabecera = new St.BoxLayout({style_class: 'isla-calendario-cabecera-mes'});
         cabecera.add_child(this._nombreMes);
         cabecera.add_child(botonNuevo);
-        this._cuadricula = new St.Widget({
-            style_class: 'isla-calendario-cuadricula',
-            layout_manager: new Clutter.GridLayout({column_homogeneous: true, row_spacing: 1}),
-        });
-        this._mes.add_child(cabecera);
-        this._mes.add_child(this._cuadricula);
 
-        // Próximos eventos
+        const contenidoHoy = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, x_expand: true});
+        this._anio = new St.Label({style_class: 'isla-calendario-anio'});
+        this._diaGrande = new St.Label({style_class: 'isla-calendario-dia-grande'});
+        this._nombreDia = new St.Label({style_class: 'isla-calendario-nombre-dia'});
         this._eventos = new St.BoxLayout({
             style_class: 'isla-calendario-eventos',
             orientation: Clutter.Orientation.VERTICAL,
             x_expand: true,
         });
-        const botonEventos = new St.Button({
+        for (const actor of [this._anio, this._diaGrande, this._nombreDia, this._eventos])
+            contenidoHoy.add_child(actor);
+        const botonHoy = new St.Button({
             style_class: 'isla-calendario-boton',
-            child: this._eventos,
+            child: contenidoHoy,
+            x_expand: true,
+            y_expand: true,
+            y_align: Clutter.ActorAlign.START,
+            accessible_name: 'Abrir Calendario',
+        });
+        botonHoy.connect('clicked', abrir);
+        tarjetaHoy.add_child(cabecera);
+        tarjetaHoy.add_child(botonHoy);
+        tarjetaHoy.add_child(this._crearCuentaRegresiva(alQuitarCuentaRegresiva));
+
+        // Mes (derecha): letras de los días y la cuadrícula.
+        this._cuadricula = new St.Widget({
+            style_class: 'isla-calendario-cuadricula',
+            layout_manager: new Clutter.GridLayout({column_homogeneous: true, row_spacing: 1}),
             x_expand: true,
             y_align: Clutter.ActorAlign.START,
         });
-        botonEventos.connect('clicked', abrir);
 
-        this.add_child(this._mes);
-        this.add_child(botonEventos);
+        this.add_child(tarjetaHoy);
+        this.add_child(this._cuadricula);
 
         this._claveMes = null;
         this._claveEventos = null;
+        this._claveCuenta = null;
+        alCambiarAjuste(AJUSTES.CUENTAS_REGRESIVAS, () => this._dibujarCuentaRegresiva(new Date()), this);
+        this.connect('destroy', () => dejarDeEscucharAjustes(this));
     }
 
     /**
@@ -148,13 +170,57 @@ class PaginaCalendario extends St.BoxLayout {
             this._claveEventos = claveEventos;
             this._dibujarEventos(proximos, hayCalendarios, hoy);
         }
+        this._dibujarCuentaRegresiva(ahora);
     }
 
     // ───────────────────────── Métodos privados ─────────────────────────
 
+    _crearCuentaRegresiva(alQuitar) {
+        this._cuenta = new St.BoxLayout({style_class: 'isla-calendario-cuenta', visible: false});
+        const textos = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, x_expand: true});
+        this._cuentaDias = new St.Label({style_class: 'isla-calendario-cuenta-dias'});
+        this._cuentaTitulo = new St.Label({style_class: 'isla-calendario-cuenta-titulo'});
+        this._cuentaTitulo.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+        textos.add_child(this._cuentaDias);
+        textos.add_child(this._cuentaTitulo);
+        const quitar = new St.Button({
+            style_class: 'isla-calendario-cuenta-quitar',
+            child: new St.Icon({gicon: icono(ICONOS.CERRAR), style_class: 'isla-calendario-cuenta-quitar-icono'}),
+            accessible_name: 'Quitar la cuenta regresiva',
+            can_focus: true,
+            y_align: Clutter.ActorAlign.START,
+        });
+        quitar.connect('clicked', protegido('calendario: quitar la cuenta regresiva', () => {
+            if (this._lineaCuenta)
+                alQuitar(this._lineaCuenta);
+        }));
+        this._cuenta.add_child(textos);
+        this._cuenta.add_child(quitar);
+        return this._cuenta;
+    }
+
+    /** La cuenta regresiva más cercana (cambia sola al pasar el día). */
+    _dibujarCuentaRegresiva(ahora) {
+        const cuenta = proximaCuentaRegresiva(ajuste(AJUSTES.CUENTAS_REGRESIVAS), ahora);
+        const clave = cuenta ? `${cuenta.linea}|${cuenta.dias}` : '';
+        if (clave === this._claveCuenta)
+            return;
+        this._claveCuenta = clave;
+        this._lineaCuenta = cuenta?.linea ?? null;
+        this._cuenta.visible = Boolean(cuenta);
+        if (!cuenta)
+            return;
+        this._cuentaDias.text = cuenta.texto;
+        this._cuentaTitulo.text = cuenta.titulo;
+    }
+
     _dibujarMes(hoy, inicioSemana, conEventos) {
         const fecha = GLib.DateTime.new_from_unix_local(Math.floor(hoy.getTime() / 1000));
         this._nombreMes.text = (fecha.format('%OB') || fecha.format('%B')).toLocaleUpperCase();
+        this._anio.text = `${hoy.getFullYear()}`;
+        this._diaGrande.text = `${hoy.getDate()}`;
+        const nombreDia = fecha.format('%A') ?? '';
+        this._nombreDia.text = nombreDia.charAt(0).toLocaleUpperCase() + nombreDia.slice(1);
 
         this._cuadricula.destroy_all_children();
         const rejilla = this._cuadricula.layout_manager;
@@ -163,7 +229,7 @@ class PaginaCalendario extends St.BoxLayout {
             rejilla.attach(new St.Label({
                 text: letraDia((inicioSemana + columna) % 7),
                 style_class: 'isla-calendario-dia-semana',
-                x_align: Clutter.ActorAlign.CENTER,
+                x_expand: true,
             }), columna, 0, 1, 1);
         }
 
@@ -214,10 +280,13 @@ class PaginaCalendario extends St.BoxLayout {
         this._eventos.destroy_all_children();
 
         if (lista.length === 0) {
-            this._eventos.add_child(new St.Label({
+            const vacio = new St.Label({
                 text: hayCalendarios ? 'Sin eventos próximos' : 'Sin calendarios',
                 style_class: 'isla-calendario-vacio',
-            }));
+            });
+            vacio.clutter_text.line_wrap = true;
+            vacio.clutter_text.ellipsize = Pango.EllipsizeMode.NONE;
+            this._eventos.add_child(vacio);
             const detalle = new St.Label({
                 text: hayCalendarios
                     ? 'Toca un día o + para crear uno.'
@@ -225,6 +294,7 @@ class PaginaCalendario extends St.BoxLayout {
                 style_class: 'isla-calendario-vacio-detalle',
             });
             detalle.clutter_text.line_wrap = true;
+            detalle.clutter_text.ellipsize = Pango.EllipsizeMode.NONE;
             this._eventos.add_child(detalle);
             return;
         }

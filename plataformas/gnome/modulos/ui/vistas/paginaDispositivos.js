@@ -7,13 +7,17 @@
  * Auriculares normales: icono, nombre y un anillo con la batería general.
  * AirPods (o clones con protocolo AAP): además, anillos de izquierdo, derecho
  * y estuche (con rayo si cargan), si están puestos, y el selector de ruido.
+ *
+ * El modelo (nucleo/dominio/airpods.js) decide el icono, el texto de debajo del nombre
+ * ("AirPods 3 · Puestos") y qué modos de ruido salen (ninguno en los AirPods 1 a 4).
  */
 
 import Clutter from 'gi://Clutter';
 import GObject from 'gi://GObject';
 import St from 'gi://St';
 
-import {icono, ICONOS} from '../iconos.js';
+import {icono, iconoDeAudifonos} from '../iconos.js';
+import {modeloVisible} from '../../../nucleo/dominio/airpods.js';
 import {aparecerConRebote} from '../animaciones.js';
 import {IndicadorBateria} from '../componentes/anilloBateria.js';
 import {BateriasAirPods, tieneBateriasDetalladas} from '../componentes/bateriasAirpods.js';
@@ -52,10 +56,11 @@ class FilaDispositivo extends St.BoxLayout {
 
         // Cabecera: icono, nombre/estado y (si no hay detalle AAP) un anillo general.
         const cabecera = new St.BoxLayout({style_class: 'isla-dispositivo-cabecera'});
+        this._icono = new St.Icon({gicon: icono(iconoDeAudifonos(null)), style_class: 'isla-dispositivo-icono'});
         this._cajaIcono = new St.Bin({
             style_class: 'isla-dispositivo-icono-caja',
             y_align: Clutter.ActorAlign.CENTER,
-            child: new St.Icon({gicon: icono(ICONOS.AURICULARES), style_class: 'isla-dispositivo-icono'}),
+            child: this._icono,
         });
         const textos = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
@@ -80,13 +85,17 @@ class FilaDispositivo extends St.BoxLayout {
         this.add_child(this._selector);
     }
 
-    /** @param {object} dispositivo - {ruta, nombre, bateria, airpods} */
+    /** @param {object} dispositivo - {ruta, nombre, bateria, airpods, modelo} */
     actualizar(dispositivo) {
         this._dispositivo = dispositivo;
         const detalle = tieneBateriasDetalladas(dispositivo.airpods);
+        const modelo = dispositivo.modelo ?? null;
 
         this._nombre.text = dispositivo.nombre;
-        this._estado.text = describirEstado(dispositivo.airpods);
+        const textoModelo = modeloVisible(dispositivo.nombre, modelo);
+        const estado = describirEstado(dispositivo.airpods);
+        this._estado.text = textoModelo ? `${textoModelo} · ${estado}` : estado;
+        this._icono.gicon = icono(iconoDeAudifonos(modelo));
 
         this._bateriaGeneral.visible = !detalle && dispositivo.bateria !== null;
         this._bateriaGeneral.establecer(dispositivo.bateria);
@@ -94,8 +103,10 @@ class FilaDispositivo extends St.BoxLayout {
         this._baterias.visible = detalle;
         this._baterias.actualizar(dispositivo.airpods);
 
-        // El selector solo tiene sentido con el canal AAP abierto.
-        this._selector.visible = Boolean(dispositivo.airpods);
+        // El selector solo tiene sentido con el canal AAP abierto y si el modelo controla el ruido.
+        if (modelo)
+            this._selector.establecerModos(modelo.modosRuido);
+        this._selector.visible = Boolean(dispositivo.airpods) && (!modelo || modelo.modosRuido.length > 0);
         this._selector.establecerModo(dispositivo.airpods?.modoRuido ?? null);
     }
 

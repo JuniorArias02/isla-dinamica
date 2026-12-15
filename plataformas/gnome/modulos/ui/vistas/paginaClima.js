@@ -2,14 +2,15 @@
 // SPDX-FileCopyrightText: 2026 JuniorArias02
 
 /**
- * PaginaClima — el clima de la ciudad elegida (misma página que en Windows):
+ * PaginaClima — el clima de la ciudad elegida:
  *
  *   Medellín                       Actualizado hace 5 min
- *   ☀  24°   Soleado
- *            Máx 27° · Mín 16°
- *   Ahora   15:00   16:00   17:00   18:00
- *    ☀       ⛅      🌧      🌧      ☁
- *   24°     25°     22°     21°     20°
+ *   ⛅ 24°               │  ┌ ≡ Viento      11 km/h ↗ ┐
+ *   Parcialmente nublado │  ├ 🌡 Sensación   26°      ┤
+ *   Máx 27° · Mín 16°    │  └ 💧 Humedad    62 %     ┘
+ *   ┌ Ahora   15:00   16:00   17:00   18:00 ┐
+ *   │  ☀       ⛅      🌧      🌧      ☁    │
+ *   └ 24°     25°     22°     21°     20°   ┘
  *
  * Sin ciudad: botón "Elegir ciudad" (abre los ajustes). Cargando la primera vez: esqueleto
  * que late solo con la página a la vista. Sin internet: los últimos datos con "Sin conexión"
@@ -20,13 +21,39 @@ import Clutter from 'gi://Clutter';
 import GObject from 'gi://GObject';
 import St from 'gi://St';
 
-import {formatearTemperatura} from '../../../nucleo/dominio/clima.js';
+import {formatearHumedad, formatearTemperatura, formatearViento} from '../../../nucleo/dominio/clima.js';
 import {CLIMA, ESTADOS_CLIMA} from '../../constantes.js';
 import {protegido} from '../../registro.js';
 import {agregarEfectoPulsacion, latir, detenerLatido} from '../animaciones.js';
 import {crearEsqueleto} from '../componentes/esqueleto.js';
 import {formatearHace} from '../../../nucleo/presentacion/formato.js';
-import {iconoClima} from '../iconos.js';
+import {ICONOS, icono, iconoClima} from '../iconos.js';
+
+/**
+ * Una tarjeta de dato (viento, sensación, humedad): icono, nombre y valor.
+ * @param {string} nombreIcono - De ICONOS.
+ * @param {string} nombre
+ */
+function crearDato(nombreIcono, nombre) {
+    const baldosa = new St.BoxLayout({style_class: 'isla-baldosa isla-clima-dato', x_expand: true});
+    baldosa.add_child(new St.Icon({
+        gicon: icono(nombreIcono),
+        style_class: 'isla-clima-dato-icono',
+        y_align: Clutter.ActorAlign.CENTER,
+    }));
+    const textos = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, y_align: Clutter.ActorAlign.CENTER});
+    textos.add_child(new St.Label({text: nombre, style_class: 'isla-clima-dato-nombre'}));
+    const valor = new St.Label({style_class: 'isla-clima-dato-valor'});
+    textos.add_child(valor);
+    baldosa.add_child(textos);
+    return {
+        actor: baldosa,
+        /** @param {string} texto */
+        establecer(texto) {
+            valor.text = texto;
+        },
+    };
+}
 
 /** Una columna de la fila de horas. */
 function crearColumnaHora() {
@@ -76,29 +103,44 @@ class PaginaClima extends St.BoxLayout {
         cabecera.add_child(this._lugar);
         cabecera.add_child(this._meta);
 
-        // Principal: icono grande · 24° · Soleado / Máx · Mín
-        this._principal = new St.BoxLayout({style_class: 'isla-clima-principal'});
+        // Principal (izquierda): icono grande · 24° / Soleado / Máx · Mín
+        this._principal = new St.BoxLayout({
+            style_class: 'isla-clima-principal',
+            orientation: Clutter.Orientation.VERTICAL,
+            x_expand: true,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        const filaTemperatura = new St.BoxLayout({style_class: 'isla-clima-fila-temperatura'});
         this._icono = new St.Icon({style_class: 'isla-clima-icono-grande', y_align: Clutter.ActorAlign.CENTER});
         this._temperatura = new St.Label({style_class: 'isla-clima-temperatura', y_align: Clutter.ActorAlign.CENTER});
         this._esqueletoTemperatura = crearEsqueleto(72, 36);
-        const resumen = new St.BoxLayout({
-            style_class: 'isla-clima-resumen',
-            orientation: Clutter.Orientation.VERTICAL,
-            y_align: Clutter.ActorAlign.CENTER,
-        });
+        filaTemperatura.add_child(this._icono);
+        filaTemperatura.add_child(this._temperatura);
+        filaTemperatura.add_child(this._esqueletoTemperatura);
         this._descripcion = new St.Label({style_class: 'isla-clima-descripcion'});
+        this._descripcion.clutter_text.line_wrap = true;
         this._extremos = new St.Label({style_class: 'isla-clima-extremos'});
         this._esqueletoDescripcion = crearEsqueleto(130, 12);
-        resumen.add_child(this._descripcion);
-        resumen.add_child(this._extremos);
-        resumen.add_child(this._esqueletoDescripcion);
-        this._principal.add_child(this._icono);
-        this._principal.add_child(this._temperatura);
-        this._principal.add_child(this._esqueletoTemperatura);
-        this._principal.add_child(resumen);
+        this._principal.add_child(filaTemperatura);
+        this._principal.add_child(this._descripcion);
+        this._principal.add_child(this._extremos);
+        this._principal.add_child(this._esqueletoDescripcion);
 
-        // Fila de horas
-        this._horas = new St.BoxLayout({style_class: 'isla-clima-horas'});
+        // Detalles (derecha): viento, sensación y humedad, cada uno en su tarjeta.
+        this._detalles = new St.BoxLayout({style_class: 'isla-clima-detalles', orientation: Clutter.Orientation.VERTICAL});
+        this._viento = crearDato(ICONOS.VIENTO, 'Viento');
+        this._sensacion = crearDato(ICONOS.TERMOMETRO, 'Sensación');
+        this._humedad = crearDato(ICONOS.GOTA, 'Humedad');
+        for (const dato of [this._viento, this._sensacion, this._humedad])
+            this._detalles.add_child(dato.actor);
+
+        this._cuerpo = new St.BoxLayout({style_class: 'isla-clima-cuerpo'});
+        this._cuerpo.add_child(this._principal);
+        this._cuerpo.add_child(new St.Widget({style_class: 'isla-clima-separador', y_expand: true}));
+        this._cuerpo.add_child(this._detalles);
+
+        // Fila de horas, en su tarjeta.
+        this._horas = new St.BoxLayout({style_class: 'isla-baldosa isla-clima-horas'});
         this._columnas = Array.from({length: CLIMA.HORAS_PRONOSTICO}, () => crearColumnaHora());
         this._columnas.forEach(columna => this._horas.add_child(columna.actor));
 
@@ -117,7 +159,7 @@ class PaginaClima extends St.BoxLayout {
         this._acciones = acciones;
 
         this.add_child(cabecera);
-        this.add_child(this._principal);
+        this.add_child(this._cuerpo);
         this.add_child(this._horas);
         this.add_child(this._aviso);
 
@@ -137,7 +179,8 @@ class PaginaClima extends St.BoxLayout {
         const cargandoPrimeraVez = !datos && estado === ESTADOS_CLIMA.CARGANDO;
         const fallaSinDatos = !datos && estado === ESTADOS_CLIMA.ERROR;
 
-        this._principal.visible = Boolean(datos) || cargandoPrimeraVez;
+        this._cuerpo.visible = Boolean(datos) || cargandoPrimeraVez;
+        this._detalles.visible = Boolean(datos);
         this._horas.visible = Boolean(datos);
         this._aviso.visible = sinLugar || fallaSinDatos;
         this._icono.visible = Boolean(datos);
@@ -163,6 +206,9 @@ class PaginaClima extends St.BoxLayout {
             datos.maxima !== null ? `Máx ${formatearTemperatura(datos.maxima)}` : null,
             datos.minima !== null ? `Mín ${formatearTemperatura(datos.minima)}` : null,
         ].filter(Boolean).join(' · ');
+        this._viento.establecer(formatearViento(datos.viento, datos.direccionViento, clima.unidad));
+        this._sensacion.establecer(formatearTemperatura(datos.sensacion));
+        this._humedad.establecer(formatearHumedad(datos.humedad));
         this._columnas.forEach((columna, i) => columna.actualizar(datos.horas[i] ?? null, i === 0));
     }
 

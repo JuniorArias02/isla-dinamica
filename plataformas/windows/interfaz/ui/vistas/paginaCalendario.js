@@ -9,16 +9,22 @@
  *   L  M  X  J  V  S  D            ▍ Cita con el médico
  *   …  23 24 25 (30) 1             ▍ 16:30
  *            ·                     MAÑANA …
+ *                                  ─────────────────
+ *                                  Faltan 12 días    ×
+ *                                  Viaje a la playa
  *
  * - Hoy va en un círculo rojo; los días con eventos llevan un punto debajo.
  * - Tocar un día (o el "+") abre la ventana "Nuevo evento" con ese día.
+ * - Abajo, la cuenta regresiva más cercana ("Contar días" al crear el evento); × la quita.
  */
 
 import {crear, crearBoton, ponerTexto} from '../dom.js';
 import {ICONOS, icono} from '../iconos.js';
 import {rangoCuadricula} from '../../nucleo/dominio/calendarioFechas.js';
 import {diasConEventos, elegirProximos} from '../../nucleo/dominio/eventos.js';
+import {proximaCuentaRegresiva} from '../../nucleo/dominio/cuentaRegresiva.js';
 import {protegido} from '../../nucleo/registro.js';
+import {AJUSTES, ajuste, alCambiarAjuste} from '../../logica/ajustes.js';
 
 /** Lunes como primer día (lo normal en español). */
 const INICIO_SEMANA = 1;
@@ -32,7 +38,10 @@ function inicioDelDia(fecha) {
 }
 
 export class PaginaCalendario {
-    /** @param {{nuevoEvento: Function}} acciones - nuevoEvento(dia: Date). */
+    /**
+     * @param {{nuevoEvento: Function, quitarCuentaRegresiva: Function}} acciones - nuevoEvento(dia: Date);
+     *   quitarCuentaRegresiva(linea: string), la línea guardada de la cuenta.
+     */
     constructor(acciones) {
         const nuevoEvento = protegido('calendario: nuevo evento', dia => acciones.nuevoEvento(dia));
         this._formatoMes = new Intl.DateTimeFormat('es', {month: 'long'});
@@ -60,15 +69,22 @@ export class PaginaCalendario {
         }
 
         this._eventos = crear('div', 'isla-calendario-eventos');
+        this._crearCuentaRegresiva(acciones);
         this.elemento = crear('div', 'isla-pagina isla-pagina-calendario', [
             crear('div', 'isla-calendario-izquierda', [
                 crear('div', 'isla-calendario-encabezado', [this._mes, botonNuevo]),
                 crear('div', 'isla-calendario-cuadricula', [...cabeceras, ...this._celdas.map(({boton}) => boton)]),
             ]),
-            this._eventos,
+            crear('div', 'isla-calendario-derecha', [this._eventos, this._cuenta]),
         ]);
         this._claveMes = '';
         this._claveEventos = '';
+        this._claveCuenta = null;
+        // La ventana "Nuevo evento" guarda la cuenta: se ve al momento, aunque no llegue otra vista.
+        this._dejarDeEscuchar = alCambiarAjuste(AJUSTES.CUENTAS_REGRESIVAS, protegido('calendario: cuenta regresiva', () => {
+            if (this._dibujarCuentaRegresiva(new Date()))
+                this.elemento.dispatchEvent(new CustomEvent('isla-cambio-alto', {bubbles: true}));
+        }));
     }
 
     /** @param {object} vista */
@@ -90,13 +106,51 @@ export class PaginaCalendario {
             this._claveEventos = claveEventos;
             this._dibujarEventos(proximos, hoy);
         }
+        this._dibujarCuentaRegresiva(ahora);
     }
 
     establecerVisible() {
         // Se redibuja con cada vista.
     }
 
+    destruir() {
+        this._dejarDeEscuchar?.();
+    }
+
     // ───────────────────────── Métodos privados ─────────────────────────
+
+    _crearCuentaRegresiva(acciones) {
+        this._cuentaDias = crear('span', 'isla-calendario-cuenta-dias');
+        this._cuentaTitulo = crear('span', 'isla-calendario-cuenta-titulo');
+        this._lineaCuenta = null;
+        const quitar = crearBoton('isla-calendario-cuenta-quitar', [icono(ICONOS.CERRAR)], protegido('calendario: quitar la cuenta', () => {
+            if (this._lineaCuenta)
+                acciones.quitarCuentaRegresiva?.(this._lineaCuenta);
+        }), 'Quitar la cuenta regresiva');
+        this._cuenta = crear('div', 'isla-calendario-cuenta isla-oculto', [
+            crear('div', 'isla-calendario-cuenta-textos', [this._cuentaDias, this._cuentaTitulo]),
+            quitar,
+        ]);
+    }
+
+    /**
+     * La cuenta regresiva más cercana (o nada).
+     * @returns {boolean} true si cambió lo que se ve.
+     */
+    _dibujarCuentaRegresiva(ahora) {
+        const cuenta = proximaCuentaRegresiva(ajuste(AJUSTES.CUENTAS_REGRESIVAS), ahora);
+        const clave = cuenta ? `${cuenta.linea}|${cuenta.dias}` : '';
+        if (clave === this._claveCuenta)
+            return false;
+        this._claveCuenta = clave;
+        this._lineaCuenta = cuenta?.linea ?? null;
+        this._cuenta.classList.toggle('isla-oculto', !cuenta);
+        if (cuenta) {
+            ponerTexto(this._cuentaDias, cuenta.texto);
+            ponerTexto(this._cuentaTitulo, cuenta.titulo);
+        }
+        return true;
+    }
 
     _dibujarMes(hoy, conEventos) {
         ponerTexto(this._mes, this._formatoMes.format(hoy).toUpperCase());

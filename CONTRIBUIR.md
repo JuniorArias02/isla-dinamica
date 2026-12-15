@@ -115,8 +115,16 @@ mano en cada cambio.
    de compatibilidad de cada plataforma.
 3. Si el núcleo necesita algo del sistema, se añade un contrato pequeño en
    `nucleo/contratos.js` y cada plataforma lo cumple. Nada de un adaptador gigante.
-4. Lo que una plataforma no tiene, no se conecta. Windows no tiene Bluetooth ni llamadas: no
-   crea esos servicios y el controlador simplemente no recibe esos datos.
+4. Lo que una plataforma no tiene, no se conecta. Windows no tiene llamadas, modo avión, "No
+   molestar" ni modo de ruido de los AirPods (no deja a otras apps): no crea esos servicios y el
+   controlador simplemente no recibe esos datos. Los AirPods en Windows se leen del anuncio BLE
+   (`nativo/src/servicios/audifonos.rs` + `leerAnuncioProximidad` del núcleo): modelo y batería
+   de cada pieza, sin abrir su canal. La temperatura del procesador de una torre solo sale si
+   LibreHardwareMonitor está abierto (su espacio de WMI); la isla no instala controladores.
+   El celular en Windows es reducido: KDE Connect no se deja leer desde otra app ni da la
+   batería, así que solo se usa su programa `kdeconnect-cli` para ver qué celular está al
+   alcance (al abrir la bandeja o al arrastrar archivos sobre la isla) y enviarle archivos. "Terminó" solo sale con las terminales que
+   mandan su aviso "Comando completado".
 5. Va al núcleo lo que usan las dos plataformas: estado, lógica pura y cálculos sin dibujo. Lo
    que dibuja o habla con el sistema se queda en su plataforma.
 6. Cada archivo existe una sola vez. Nada de copiar código a mano entre plataformas.
@@ -172,19 +180,23 @@ escritorio.
 
    | Dónde | Qué |
    | :--- | :--- |
-   | Las dos | Temporizadores de una sola vez: expirar alertas, el siguiente minuto del reloj, el siguiente segundo del temporizador mientras corre |
-   | Las dos | La barra de progreso de la música, cada segundo, solo con la isla abierta en esa página y sonando |
+   | Las dos | Temporizadores de una sola vez: expirar alertas, el siguiente minuto del reloj, el siguiente segundo del temporizador mientras corre, borrar la próxima imagen copiada a los 30 min; en GNOME, leer la última copia del historial 400 ms después de copiar (una sola lectura aunque una app copie muchas veces seguidas) y, con un archivo soltado sobre la isla, esperar a que GNOME lo acepte y a que se vea "En la bandeja" (`ui/componentes/iconoArrastre.js`); los seguros de abrir y cerrar la tarjeta, por si su animación se congela (`ui/tarjetaFlotante.js`); en GNOME, leer el celular de KDE Connect 300 ms después de su primer aviso (una lectura aunque avise de muchos cambios seguidos, `servicios/kdeConnect.js`); "Sin internet" espera 8 s antes de salir, por si la conexión vuelve sola (`ESPERA_SIN_INTERNET_MS`, en el controlador); el widget de música vuelve a ser pequeño 4 s después de quitarle el puntero (GNOME: `ui/widgetMusica.js`; Windows: `ui/widget/widgetMusica.js`); en Windows, su sitio se guarda 400 ms después de dejar de moverlo, y si la isla no contesta su pedido de letra en 12 s, se da por "sin letra"; el archivo soltado sobre la isla se desvanece si "En la bandeja" no sale en 1,2 s (`ui/componentes/vueloArchivo.js`); el descanso de la vista, cada 20 min de uso (`nucleo/dominio/descanso.js`; se para si el equipo lleva 5 min sin usarse, con `Meta.IdleMonitor`) |
+   | Las dos | La barra de progreso de la música, cada segundo, solo con la isla abierta en esa página (o con el widget de música abierto) y sonando |
    | Las dos | El clima: cada 30 min (5 si falló), al volver internet y al abrir la isla con datos viejos |
-   | GNOME | Reintentos acotados (indicador del micrófono, canal de los AirPods) |
-   | Windows | La posición del puntero cada 33 ms (`nativo/src/ventana.rs`), porque la ventana deja pasar los clics |
-   | Windows | En ese mismo hilo, cada segundo: la pantalla completa y qué ventana está al frente (para quitar los avisos de una app de chat al abrirla) |
+   | Las dos | Reintentos acotados (GNOME: indicador del micrófono, canal de los AirPods; Windows: bloquear la memoria USB al expulsarla, 5 intentos cada 300 ms) |
+   | Las dos | El monitor del sistema lee cada 2 s (la primera vez a los 0,5 s), solo mientras se ve su página (`ui/vistas/paginaSistema.js`). GNOME: `/proc`, `/sys/class/hwmon` y `/sys/class/thermal`; Windows: el comando `sistema_leer` (la gráfica solo se lee si no hay temperatura del procesador en GNOME; en Windows, siempre) |
+   | Las dos | La letra de la canción: un temporizador de una sola vez hasta la línea siguiente, si llega antes de la próxima consulta de posición (Windows: del próximo refresco de la barra) |
+   | Windows | La posición del puntero cada 33 ms (`nativo/src/ventana.rs`), porque la ventana deja pasar los clics. En la misma vuelta, el estado de Bloq Mayús (`GetKeyState`; Windows no avisa cuando cambia) |
+   | Windows | En ese mismo hilo, cada segundo: la pantalla completa, qué ventana está al frente (para quitar los avisos de una app de chat al abrirla), si hay actividad (`GetLastInputInfo`, para el descanso de la vista) y si cambiaron las pantallas conectadas (`QueryDisplayConfig`) |
    | Windows | Los avisos de eventos se revisan con el tic del reloj, cada minuto |
+   | Las dos | Descargas: un temporizador de una sola vez para quitar la que lleva 5 min sin cambiar (`nucleo/dominio/descargas.js`). GNOME mira la carpeta con `Gio.FileMonitor`; Windows, con `ReadDirectoryChangesW` en su propio hilo (`nativo/src/servicios/descargas.rs`, un aviso por segundo como mucho por archivo). Con cada aviso de un archivo que crece se lee su tamaño (sin abrirlo) para lo bajado y la velocidad |
 
 2. Al desactivar (`disable()` en GNOME, `destruir()` en Windows) se desconecta toda señal, se
    cancela toda suscripción, se quita todo temporizador, se destruye todo actor y se restaura
    todo método reemplazado. En GNOME, preferir `connectObject(…, this)` y
    `disconnectObject(this)`.
-3. Desenfoques y shaders solo en el estilo Liquid Glass de GNOME y en elementos pasajeros.
+3. Desenfoques y shaders solo en los estilos con vidrio de GNOME (Liquid Glass y Agua) y en
+   elementos pasajeros.
 4. Las animaciones infinitas (la onda) solo corren mientras se ven.
 5. GNOME: nunca cambiar tamaños dentro de `notify::width` o `notify::allocation`. Si un hijo
    depende del tamaño del padre, se calcula en `vfunc_allocate`.
@@ -216,8 +228,14 @@ escritorio.
 - Nunca `!important`. Para ganarle al tema se usa un selector más específico.
 - Paleta: negro `#000`, blancos con transparencia, verde `#30d158`, amarillo `#ffd60a`, rojo
   `#ff453a`, naranja `#ff9f0a`, azul `#0a84ff`.
-- Todo fondo o botón nuevo se revisa con los dos estilos (Liquid Glass y negro clásico). En
-  GNOME el vidrio de un botón va en `recursos/estilos/cristal.css`.
+- Todo fondo o botón nuevo se revisa con todos los estilos (Liquid Glass, negro clásico y, en
+  GNOME, Sólido y Agua). En GNOME el vidrio de un botón va en `recursos/estilos/cristal.css`,
+  el material Sólido en `recursos/estilos/solido.css` y lo que cambia en Agua en
+  `recursos/estilos/agua.css` (Agua lleva las clases `isla-cristal isla-agua`: hereda todo lo
+  del Liquid Glass). Cada vidrio tiene su receta en `RECETAS_VIDRIO` (constantes.js).
+- GNOME: los temas de color (Sólido) son clases `isla-tema-<tema>` y las formas, clases
+  `isla-forma-<forma>`, en las raíces. St no tiene variables CSS: cada tema repite sus reglas.
+  Que un estilo admita temas o formas es un campo de su definición (`temas`, `formas`).
 - Iconos: SVG `*-symbolic.svg`, solo rellenos, sin `stroke`. Toman el `color` del CSS.
 
 ### Registro y privacidad
@@ -230,8 +248,42 @@ escritorio.
 4. `registrarInfo` solo para arranques y cambios poco frecuentes. Lo frecuente va con
    `registrarDepuracion` (extensions.gnome.org rechaza extensiones que llenan el journal).
 5. Nunca se registra el texto de una notificación, lo copiado, la ciudad, los títulos de los
-   eventos ni los nombres de los calendarios.
-6. A internet solo sale lo imprescindible: para el clima, las coordenadas de la ciudad.
+   eventos, los nombres de los calendarios, ni los nombres de las redes Wi-Fi o de los
+   dispositivos Bluetooth. Las contraseñas de Wi-Fi las pide el propio GNOME Shell: la isla
+   nunca las ve.
+   Lo copiado solo se lee con "Historial del portapapeles" encendido (apagado por defecto):
+   queda en memoria (`nucleo/dominio/portapapeles.js`), nunca en disco, y se borra al apagarlo.
+   No se lee lo que un gestor de contraseñas marca como privado (GNOME:
+   `x-kde-passwordManagerHint`; Windows: `ExcludeClipboardContentFromMonitorProcessing`,
+   `CanIncludeInClipboardHistory` = 0 y `Clipboard Viewer Ignore`).
+   Tampoco se registran los nombres ni las rutas de los archivos de la bandeja (ni el mensaje
+   de un error al leerlos: suele llevar la ruta). La bandeja solo guarda dónde está cada
+   archivo, en memoria (`nucleo/dominio/bandeja.js`): nunca los abre, copia ni borra. Al
+   sacarlos arrastrando se ofrece copiar o enlazar, nunca mover. La única excepción es el atajo
+   "Guardar lo copiado": una imagen o un texto copiados se guardan en un archivo de la
+   propia isla (GNOME: `~/.cache/isla-dinamica/bandeja/`; Windows:
+   `%LOCALAPPDATA%\isla-dinamica\bandeja\`), que se borra al salir de la bandeja, al
+   desactivar la isla (GNOME) y al arrancarla si quedó alguno. Lo copiado solo se lee al pulsar
+   el atajo.
+   Tampoco se registran los nombres de las memorias USB, de las redes y la VPN, de las
+   impresoras, de los documentos que se imprimen, de las pantallas ni de las apps (página Apps y
+   volumen de cada app). De Bloq Mayús solo se lee su estado (GNOME: `Clutter.Keymap`; Windows:
+   `GetKeyState`); nunca las teclas. El descanso de la vista solo sabe si hay actividad (GNOME:
+   `Meta.IdleMonitor`; Windows: `GetLastInputInfo`), nunca cuál. La impresora se escucha en el
+   bus del sistema (GNOME: señales de `org.cups.cupsd.Notifier`; Windows: los avisos de la cola,
+   `FindFirstPrinterChangeNotification`); la isla no imprime ni toca la cola, y en Windows ni
+   lee el nombre del documento. La página Apps de Windows lee cuántas veces se abrió cada
+   programa del registro de Windows (UserAssist, en el equipo); no sale de él.
+   Tampoco se registran los nombres de las descargas, el texto de las notas rápidas ni nada del
+   celular de KDE Connect: su nombre, sus SMS, los números o nombres de sus contactos y los
+   archivos que se le envían. La isla solo le habla a KDE Connect, dentro del equipo (en Windows,
+   con su programa `kdeconnect-cli`, solo al abrir la bandeja y al enviar); los SMS y
+   los contactos (de sus tarjetas en `~/.local/share/kpeoplevcard/`) quedan en memoria. Las notas
+   se guardan en los ajustes (en el equipo); nunca salen de él.
+6. A internet solo sale lo imprescindible: para el clima (y "Va a llover", en la misma petición), las coordenadas de la ciudad; para las
+   letras (apagadas por defecto), el título, el artista, el álbum y la duración de la canción.
+   Las letras solo se guardan en memoria y nunca van al registro, ni la canción ni el nombre
+   de la red Wi-Fi.
 
 ### Código
 
@@ -244,6 +296,16 @@ escritorio.
   `destruir()` (en GObject, `destroy()`), `_alEvento()` para manejar una señal.
 - Cada archivo empieza con un comentario que dice qué hace (`/** … */` en JS, `//!` en Rust).
 - Métodos públicos con `@param` / `@returns` (o `///` en Rust).
+- Trampa de GJS: lo que llega a un callback como `GLib.Bytes` (ej. `St.Clipboard.get_content`)
+  es prestado y se libera al volver; para guardarlo, una copia (`new GLib.Bytes(bytes.toArray())`).
+  Usarlo después corrompe la memoria y el Shell se cae (pasó con el historial del portapapeles
+  y las capturas de pantalla). La prueba aislada falla si GLib avisa de memoria liberada, y
+  muestra la pila de JavaScript que lo provocó (`SHELL_DEBUG=backtrace-warnings`; con
+  `GUARDAR_REGISTRO=archivo` se guarda el registro completo del Shell).
+- Dos trampas de libnm desde GJS: `NM.Device` tiene su propio `disconnect()` (desconecta el
+  Wi-Fi), así que sus señales se sueltan con `GObject.signal_handler_disconnect`; y
+  `NMDevice.filter_connections` rompe la memoria si se llama varias veces (el Shell se
+  cuelga): se filtra a mano con `connection_valid`.
 - Cada llamada o señal del sistema lleva un comentario con servicio, interfaz y método:
   ```javascript
   // Servicio org.bluez · interfaz org.freedesktop.DBus.Properties · señal PropertiesChanged
@@ -264,6 +326,24 @@ escritorio.
   necesita `global.stage.grab(actor)`.
 - `St.BoxLayout` vertical con `orientation: Clutter.Orientation.VERTICAL`.
 - El UUID es `isla-dinamica@juniorarias02` y no cambia.
+- Lo que la isla oculta o cambia de GNOME (el reloj, el indicador de grabación, el menú del
+  sistema y el de teclado con "Ocultar el panel derecho") se restaura en `disable()`. Los
+  indicadores del panel se ocultan por su `container`; GNOME los vuelve a mostrar al cambiar el
+  modo de sesión, por eso se reaplica en `Main.sessionMode` `updated`.
+- Un `Vidrio` que se mueve sin cambiar de tamaño (el widget de música) llama a
+  `seguirPosicionDe(actor)`: Clutter no vuelve a colocar a los hijos si su caja no cambia, y la
+  copia de lo de detrás se quedaría con lo del sitio anterior.
+- Un deslizador dentro del carrusel usa un `Clutter.PanGesture` sin umbral
+  (`set_begin_threshold(0)`): así gana al gesto de cambiar de página.
+- El Shell no recibe lo que se suelta sobre él (solo sabe por dónde va un arrastre, con
+  `Meta.Dnd`). La bandeja de archivos lanza un programa aparte, `modulos/ayudantes/receptorArchivos.js`
+  (GTK 4, con `Meta.WaylandClient`): una ventana tipo dock, invisible y apartada del puntero
+  (`Shell.util_set_hidden_from_pick`) salvo mientras se arrastra sobre la isla. Para sacar
+  archivos de la bandeja hace lo contrario: con el puntero sobre una fila, la ventana se pone
+  debajo de ella (la isla no lo tapa) y es ella la que empieza el arrastre; un clic sin arrastrar
+  cuenta como tocar la fila. La extensión le da órdenes por su entrada estándar. Es el único
+  programa aparte; se cierra en `disable()` y al apagar el ajuste. Los programas de
+  `modulos/ayudantes/` no se cargan en el Shell: no siguen las capas.
 
 ## Pruebas
 
@@ -406,11 +486,18 @@ Qué suele preguntar el revisor y la respuesta:
 - Partes internas de GNOME (`_showNotification`, `osdWindowManager`, `_clockDisplay`, el
   indicador del micrófono): no hay API pública equivalente; todas están en
   `compat/internosGnome.js`, se restauran en `disable()` y si algo falla se usa lo de GNOME.
+- Icono del arrastre (`MetaDnDActor`): GNOME lo dibuja por debajo de la isla. Al pasar sobre
+  ella, la isla muestra la misma imagen en un actor propio encima y solo baja la opacidad del
+  de GNOME (nunca lo mueve ni lo destruye); al salir o al acabar, la devuelve.
 - Perfil Bluetooth propio: `org.bluez.Profile1`, solo para auriculares con el UUID de Apple
   (AAP), para leer la batería de cada auricular. Se retira en `disable()`.
 - Micrófono: solo se mira qué app tiene un flujo de grabación. No se escucha ni se graba nada.
-- Liquid Glass: copia el fondo y, con la isla abierta, las ventanas, y las desenfoca. Se puede
-  apagar eligiendo el estilo "Negro clásico".
+- `ddcutil` (brillo de los monitores externos, `modulos/servicios/ddc.js`): se lanza con
+  `Gio.Subprocess` asíncrono, solo al abrir la página Controles, al conectar un monitor o al
+  mover una barra; de uno en uno y cortado a los 6 s. Se puede apagar en Ajustes. Mutter no
+  tiene DDC/CI: solo maneja la pantalla del portátil.
+- Liquid Glass y Agua: copian el fondo y, con la isla abierta, las ventanas (Agua casi sin
+  desenfocar). Se puede apagar eligiendo el estilo "Negro clásico" o "Sólido".
 
 Al salir una versión nueva de GNOME: `npm run probar:todo` en esa versión, revisar el registro,
 arreglar lo que cambie en `compat/internosGnome.js` y añadirla a `shell-version` en

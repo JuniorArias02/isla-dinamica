@@ -9,6 +9,10 @@
  *   música       → la portada en círculo
  *   audio        → el logo de la app del audio (WhatsApp)
  *   auriculares  → anillo de batería con el icono de los AirPods
+ *   descarga    → flecha con un aro azul que se llena (si el navegador dice cuánto va;
+ *                  si no, un trozo del aro gira mientras baja)
+ *   celular      → aro de batería con el celular dentro (verde mientras carga). Solo en el
+ *                  círculo del celular, que va aparte (BotonPanel tiene dos círculos)
  *   llamada que suena (con su aviso oculto) → círculo verde con un teléfono que late;
  *                  tocarlo vuelve a mostrar el aviso con sus botones
  *
@@ -27,13 +31,14 @@ import {
     ESTADOS_TEMPORIZADOR,
     ESCALA_CAMBIO_BURBUJA,
     DURACION_CAMBIO_BURBUJA_MS,
+    ARCO_GIRO,
 } from '../../constantes.js';
 import {animar, animarConResorte} from '../movimiento.js';
-import {aparecerConRebote, latir, detenerLatido} from '../animaciones.js';
-import {icono, ICONOS, iconoDeAppDeAudio} from '../iconos.js';
+import {aparecerConRebote, latir, detenerLatido, girar, detenerGiro} from '../animaciones.js';
+import {icono, ICONOS, iconoDeAppDeAudio, iconoDeAudifonos} from '../iconos.js';
 import {IndicadorBateria} from './anilloBateria.js';
 import {nivelMostrado} from './bateriasAirpods.js';
-import {AnilloProgreso} from './anilloProgreso.js';
+import {AnilloProgreso, COLORES_ARO} from './anilloProgreso.js';
 import {Caratula} from './caratula.js';
 
 /** Distancia desde la que "sale" la burbuja de la cápsula. */
@@ -55,9 +60,11 @@ class Burbuja extends St.Bin {
         // Un contenido por tipo; solo uno está dentro de la burbuja a la vez.
         this._contenidos = {
             [ACTIVIDADES.AURICULARES]: new IndicadorBateria({diametro: DIAMETRO_CONTENIDO_PX, grosor: 2.5, centro: 'icono'}),
+            [ACTIVIDADES.TELEFONO]: new IndicadorBateria({diametro: DIAMETRO_CONTENIDO_PX, grosor: 2.5, centro: 'icono'}),
             [ACTIVIDADES.TEMPORIZADOR]: this._crearTemporizador(),
             [ACTIVIDADES.MUSICA]: new Caratula({claseTamano: 'isla-caratula-burbuja'}),
             [ACTIVIDADES.AUDIO]: new Caratula({claseTamano: 'isla-caratula-burbuja'}),
+            [ACTIVIDADES.DESCARGA]: this._crearDescarga(),
             [ACTIVIDADES.LLAMADA_ENTRANTE]: new St.Icon({
                 gicon: icono(ICONOS.TELEFONO),
                 style_class: 'isla-burbuja-llamada-icono',
@@ -76,6 +83,8 @@ class Burbuja extends St.Bin {
         this.connect('destroy', () => {
             this._latiendo = false;
             detenerLatido(this._contenidos[ACTIVIDADES.LLAMADA_ENTRANTE]);
+            this._aroGirando = false;
+            detenerGiro(this._anilloDescarga);
             this.remove_all_transitions();
             // Los contenidos que no están dentro de la burbuja no se destruyen solos.
             for (const contenido of Object.values(this._contenidos)) {
@@ -107,6 +116,26 @@ class Burbuja extends St.Bin {
         return caja;
     }
 
+    _crearDescarga() {
+        const caja = new St.Widget({
+            layout_manager: new Clutter.BinLayout(),
+            width: DIAMETRO_CONTENIDO_PX,
+            height: DIAMETRO_CONTENIDO_PX,
+        });
+        this._anilloDescarga = new AnilloProgreso({diametro: DIAMETRO_CONTENIDO_PX, grosor: 2.5, color: COLORES_ARO.AZUL});
+        caja.add_child(this._anilloDescarga);
+        this._flechaDescarga = new St.Icon({
+            gicon: icono(ICONOS.DESCARGA),
+            style_class: 'isla-burbuja-descarga-icono',
+            x_align: Clutter.ActorAlign.CENTER,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        caja.add_child(this._flechaDescarga);
+        this._progresoDescarga = null;
+        this._aroGirando = false;
+        return caja;
+    }
+
     /**
      * Muestra la actividad secundaria o esconde la burbuja.
      * @param {object} datos
@@ -115,6 +144,8 @@ class Burbuja extends St.Bin {
      * @param {object|null} [datos.pista] - Pista (para MUSICA).
      * @param {object|null} [datos.audio] - Audio de un chat (para AUDIO).
      * @param {object|null} [datos.temporizador] - {totalMs, restanteMs, estado} (para TEMPORIZADOR).
+     * @param {object|null} [datos.descarga] - {nombre, progreso} (para DESCARGA).
+     * @param {object|null} [datos.telefono] - {bateria, cargando} (para TELEFONO).
      */
     actualizar(datos) {
         this._pendiente = datos;
@@ -157,7 +188,7 @@ class Burbuja extends St.Bin {
      * @param {object} datos - {tipo, dispositivo, pista, temporizador}
      * @param {boolean} crecer - true tras encogerse: el círculo vuelve a crecer con resorte.
      */
-    _aplicar({tipo, dispositivo = null, pista = null, audio = null, temporizador = null}, crecer) {
+    _aplicar({tipo, dispositivo = null, pista = null, audio = null, temporizador = null, descarga = null, telefono = null}, crecer) {
         const anterior = this._tipo;
         this._tipo = tipo;
 
@@ -179,7 +210,13 @@ class Burbuja extends St.Bin {
 
         switch (tipo) {
         case ACTIVIDADES.AURICULARES:
+            contenido.establecerIcono(iconoDeAudifonos(dispositivo?.modelo ?? null));
             contenido.establecer(nivelMostrado(dispositivo), {desdeCero: tipo !== anterior});
+            break;
+        case ACTIVIDADES.TELEFONO:
+            contenido.establecerIcono(ICONOS.CELULAR);
+            contenido.establecerColorFijo(telefono?.cargando ? COLORES_ARO.VERDE : null);
+            contenido.establecer(telefono?.bateria ?? null, {desdeCero: tipo !== anterior});
             break;
         case ACTIVIDADES.MUSICA:
             contenido.establecer(pista?.urlCaratula ?? null);
@@ -189,6 +226,16 @@ class Burbuja extends St.Bin {
             contenido.establecerIcono(iconoDeAppDeAudio(audio?.appAudio ?? null));
             contenido.establecer(null);
             break;
+        case ACTIVIDADES.DESCARGA: {
+            const progreso = descarga?.progreso ?? null;
+            // Sin porcentaje, un trozo del aro (que gira: _sincronizarLatido).
+            if (tipo !== anterior || (progreso === null) !== (this._progresoDescarga === null))
+                this._anilloDescarga.establecer(progreso ?? ARCO_GIRO);
+            else if (progreso !== null)
+                this._anilloDescarga.establecer(progreso, {duracion: 400});
+            this._progresoDescarga = progreso;
+            break;
+        }
         case ACTIVIDADES.TEMPORIZADOR: {
             const {totalMs = 0, restanteMs = 0, estado} = temporizador ?? {};
             const fraccion = totalMs > 0 ? restanteMs / totalMs : 0;
@@ -222,6 +269,15 @@ class Burbuja extends St.Bin {
     }
 
     _sincronizarLatido() {
+        // Una descarga sin porcentaje: el aro gira (solo mientras se ve).
+        const aroDebeGirar = this.mapped && this._tipo === ACTIVIDADES.DESCARGA && this._progresoDescarga === null;
+        if (aroDebeGirar !== this._aroGirando) {
+            this._aroGirando = aroDebeGirar;
+            if (aroDebeGirar)
+                girar(this._anilloDescarga);
+            else
+                detenerGiro(this._anilloDescarga);
+        }
         const debeLatir = this.mapped && this._tipo === ACTIVIDADES.LLAMADA_ENTRANTE;
         if (debeLatir === this._latiendo)
             return;

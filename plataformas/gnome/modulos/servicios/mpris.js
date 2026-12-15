@@ -7,8 +7,12 @@
  * Descubre los reproductores del bus de sesión (Brave, Spotify, VLC...)
  * mediante NameOwnerChanged, escucha sus cambios de PlaybackStatus y
  * Metadata, y decide cuál es el "reproductor activo":
+ *   0. El que eligió el usuario en la isla (elegirFuente), hasta que otro empiece a sonar.
  *   1. El último que empezó a sonar.
  *   2. Si ninguno suena, el último que tuvo actividad (queda en pausa).
+ *
+ * Con más de un reproductor con música, la pista trae `fuentes` (cada uno con su app) y
+ * `indiceFuente` (cuál se muestra), para cambiar de uno a otro desde la isla.
  *
  * Al pasar de canción, Brave vacía los datos de la pista un momento. Mientras el
  * reproductor siga abierto, se entrega la pista con `cargando: true` (hasta
@@ -295,6 +299,8 @@ export class MonitorMultimedia {
         /** @type {Map<string, Reproductor>} */
         this._reproductores = new Map();
         this._activo = null;
+        /** El reproductor que eligió el usuario: {nombreBus, momento} (tiempo monotónico). */
+        this._fuenteElegida = null;
 
         /** Última pista con datos (base del estado "cargando"). */
         this._ultimaPista = null;
@@ -338,6 +344,19 @@ export class MonitorMultimedia {
     /** @returns {Reproductor|null} Reproductor del audio de chat (nota de voz), si suena uno. */
     get activoAudio() {
         return this._activoAudio;
+    }
+
+    /**
+     * Muestra un reproductor concreto (los iconos de fuentes de la isla).
+     * Se queda elegido hasta que otro empiece a sonar.
+     * @param {string} nombreBus
+     */
+    elegirFuente(nombreBus) {
+        if (!this._reproductores.has(nombreBus))
+            return;
+        this._fuenteElegida = {nombreBus, momento: GLib.get_monotonic_time()};
+        registrarInfo('Multimedia: el usuario eligió un reproductor.');
+        this._programarActualizacion();
     }
 
     destruir() {
@@ -412,15 +431,28 @@ export class MonitorMultimedia {
         });
     }
 
-    _actualizarActivo() {
-        const conPista = [...this._reproductores.values()]
+    /** @returns {Array<{reproductor: Reproductor, pista: object}>} Todos los que tienen pista. */
+    _candidatos() {
+        return [...this._reproductores.values()]
             .filter(r => r.tienePista)
             .map(reproductor => ({reproductor, pista: reproductor.obtenerPista()}));
+    }
+
+    /** @returns {Array<{reproductor: Reproductor, pista: object}>} Los de música, en orden fijo (por app). */
+    _candidatosMusica(candidatos = this._candidatos()) {
+        return candidatos.filter(({pista}) => pista.tipo !== TIPOS_PISTA.AUDIO)
+            .sort((a, b) => a.pista.aplicacion.localeCompare(b.pista.aplicacion) ||
+                a.reproductor.nombreBus.localeCompare(b.reproductor.nombreBus));
+    }
+
+    _actualizarActivo() {
+        const conPista = this._candidatos();
         const esAudio = ({pista}) => pista.tipo === TIPOS_PISTA.AUDIO;
 
         this._actualizarAudio(this._elegir(conPista.filter(esAudio)));
 
-        const elegidoMusica = this._elegir(conPista.filter(candidato => !esAudio(candidato)));
+        const musica = this._candidatosMusica(conPista);
+        const elegidoMusica = this._conFuentes(this._elegirMusica(musica), musica);
         const elegido = elegidoMusica?.reproductor ?? null;
 
         // Cambio de canción: el reproductor activo sigue existiendo pero vació sus datos
@@ -489,6 +521,41 @@ export class MonitorMultimedia {
         const sonando = candidatos.filter(c => c.reproductor.reproduciendo).sort(porActividad);
         const enPausa = candidatos.filter(c => !c.reproductor.reproduciendo).sort(porActividad);
         return sonando[0] ?? enPausa[0] ?? null;
+    }
+
+    /**
+     * Como _elegir, pero respeta el reproductor que eligió el usuario mientras siga con
+     * música y ningún otro haya empezado a sonar después.
+     * @param {Array<{reproductor: Reproductor, pista: object}>} candidatos
+     */
+    _elegirMusica(candidatos) {
+        const eleccion = this._fuenteElegida;
+        const elegido = eleccion && candidatos.find(c => c.reproductor.nombreBus === eleccion.nombreBus);
+        const otroEmpezo = elegido && candidatos.some(c => c !== elegido && c.reproductor.reproduciendo &&
+            c.reproductor.ultimaActividad > eleccion.momento);
+        if (elegido && !otroEmpezo)
+            return elegido;
+        this._fuenteElegida = null;
+        return this._elegir(candidatos);
+    }
+
+    /**
+     * Añade a la pista elegida la lista de fuentes (solo si hay más de una).
+     * @param {{reproductor: Reproductor, pista: object}|null} elegido
+     * @param {Array<{reproductor: Reproductor, pista: object}>} candidatos
+     */
+    _conFuentes(elegido, candidatos) {
+        if (!elegido)
+            return null;
+        const fuentes = candidatos.length > 1
+            ? candidatos.map(({reproductor, pista}) => ({
+                nombreBus: reproductor.nombreBus,
+                aplicacion: pista.aplicacion,
+                entradaEscritorio: pista.entradaEscritorio,
+                reproduciendo: pista.reproduciendo,
+            }))
+            : [];
+        return {...elegido, pista: {...elegido.pista, fuentes, indiceFuente: candidatos.indexOf(elegido)}};
     }
 
     /**

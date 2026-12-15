@@ -5,7 +5,7 @@
  * Pildora — la cápsula compacta que vive en el panel superior.
  *
  *   Reposo       → la hora (reemplaza al reloj del panel de Ubuntu); si el usuario lo
- *                  eligió, con el clima delante: "☀ 24°  10:42".
+ *                  eligió, con el clima detrás: "10:42 | ☀ 24°".
  *   Música       → portada circular + título + onda bailando.
  *   Audio        → audio de un chat (nota de voz de WhatsApp): icono de la app +
  *                  "Audio · 0:30" + onda verde.
@@ -41,6 +41,7 @@ import St from 'gi://St';
 import {
     RESORTES,
     ESTADOS_TEMPORIZADOR,
+    FASES_ENFOQUE,
     ACTIVIDADES,
     DURACION_CONTRAER_CAPSULA_MS,
     ESCALA_SALIDA_CONTENIDO,
@@ -96,10 +97,11 @@ class Pildora extends St.BoxLayout {
             x_expand: true,
         });
 
-        // Clima junto a la hora (solo en reposo y si el usuario lo eligió).
+        // Clima después de la hora, tras una rayita (solo en reposo y si el usuario lo eligió).
         this._clima = new St.BoxLayout({style_class: 'isla-pildora-clima', y_align: Clutter.ActorAlign.CENTER, visible: false});
         this._iconoClima = new St.Icon({style_class: 'isla-pildora-clima-icono', y_align: Clutter.ActorAlign.CENTER});
         this._temperatura = new St.Label({style_class: 'isla-pildora-temperatura', y_align: Clutter.ActorAlign.CENTER});
+        this._clima.add_child(new St.Widget({style_class: 'isla-pildora-separador', y_align: Clutter.ActorAlign.CENTER}));
         this._clima.add_child(this._iconoClima);
         this._clima.add_child(this._temperatura);
 
@@ -168,8 +170,8 @@ class Pildora extends St.BoxLayout {
         });
         this._puntoNoLeidas.set_pivot_point(0.5, 0.5);
 
-        this.add_child(this._clima);
         this.add_child(this._hora);
+        this.add_child(this._clima);
         this.add_child(this._temporizador);
         this.add_child(this._grabacion);
         this.add_child(this._llamada);
@@ -291,6 +293,13 @@ class Pildora extends St.BoxLayout {
                 this._temporizador.add_style_class_name('pausado');
             else
                 this._temporizador.remove_style_class_name('pausado');
+            // Modo enfoque: rojo al trabajar, verde al descansar.
+            for (const fase of Object.values(FASES_ENFOQUE)) {
+                if (temporizador.fase === fase)
+                    this._temporizador.add_style_class_name(fase);
+                else
+                    this._temporizador.remove_style_class_name(fase);
+            }
         }
 
         this._grabacion.visible = modo === 'grabacion';

@@ -111,6 +111,52 @@ ejecutar('Controlador', async () => {
         controlador.destruir();
     });
 
+    await prueba('el celular va aparte: no cambia las actividades y solo avisa si cambió algo', () => {
+        const {controlador, registro} = crear();
+        controlador.actualizarDispositivos(AURICULARES);
+        const telefono = {id: 'a', nombre: 'Mi celular', bateria: 80, cargando: false, senal: 3, red: '4G'};
+        controlador.actualizarTelefono(telefono);
+        igual(registro.vista.telefono, telefono);
+        igual(actividades(registro), 'hora/auriculares', 'el círculo de siempre sigue con lo suyo');
+        registro.vista = null;
+        controlador.actualizarTelefono({...telefono});
+        igual(registro.vista, null, 'la misma lectura no vuelve a dibujar');
+        controlador.actualizarTelefono(null);
+        igual(registro.vista.telefono, null);
+        controlador.destruir();
+    });
+
+    await prueba('el celular avisa al conectarse, no si vuelve enseguida, y con batería baja', () => {
+        const {controlador, registro} = crear();
+        const telefono = {id: 'a', nombre: 'Mi celular', bateria: 21, cargando: false, senal: 3, red: '4G'};
+        controlador.actualizarTelefono(telefono);
+        igual([registro.vista.alerta?.tipo, registro.vista.alerta?.datos.detalle], ['telefono', 'Conectado']);
+        controlador.descartarAlerta('telefono');
+        controlador.actualizarTelefono(null);
+        controlador.actualizarTelefono(telefono);
+        igual(registro.vista.alerta, null, 'volvió enseguida: sin aviso');
+        controlador.actualizarTelefono({...telefono, bateria: 19});
+        igual(registro.vista.alerta?.datos.detalle, 'Batería baja');
+        controlador.destruir();
+    });
+
+    await prueba('una descarga va al círculo antes que los auriculares, pero no tapa otra actividad', () => {
+        const {controlador, registro} = crear();
+        controlador.actualizarDispositivos(AURICULARES);
+        controlador.actualizarDescargas([{nombre: 'foto.jpg', progreso: null}]);
+        igual(actividades(registro), 'hora/descarga');
+        controlador.actualizarTemporizador(TEMPORIZADOR_EN_MARCHA);
+        igual(actividades(registro), 'temporizador/descarga', 'el temporizador va en la cápsula');
+        controlador.actualizarPista(SONANDO);
+        igual(actividades(registro), 'temporizador/musica', 'otra actividad gana el círculo');
+        controlador.actualizarPista(null);
+        controlador.actualizarTemporizador(TEMPORIZADOR_INACTIVO);
+        controlador.actualizarDescargas([]);
+        igual(actividades(registro), 'hora/auriculares', 'al terminar, vuelven los auriculares');
+        igual(registro.vista.descargas, []);
+        controlador.destruir();
+    });
+
     await prueba('temporizador y música: el temporizador va primero por defecto', () => {
         const {controlador, registro} = crear();
         controlador.actualizarDispositivos(AURICULARES);
@@ -343,5 +389,17 @@ ejecutar('Controlador', async () => {
         verdadero(controlador._idCaducidad !== null, 'programado');
         controlador.destruir();
         igual(controlador._idCaducidad, null);
+    });
+
+    await prueba('controles: cada parte se mezcla con lo que había; sin datos es null', () => {
+        const {controlador, registro} = crear();
+        controlador.refrescar();
+        igual(registro.vista.controles, null);
+        controlador.actualizarControles({volumen: {nivel: 0.5, silenciado: false}});
+        controlador.actualizarControles({bateria: {porcentaje: 80, cargando: true}});
+        igual(registro.vista.controles, {
+            volumen: {nivel: 0.5, silenciado: false},
+            bateria: {porcentaje: 80, cargando: true},
+        });
     });
 });

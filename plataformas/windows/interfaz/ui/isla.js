@@ -21,27 +21,39 @@ import {animar, animarConResorte} from './movimiento.js';
 import {Burbuja} from './componentes/burbuja.js';
 import {LuzVidrio} from './componentes/luzVidrio.js';
 import {Pildora} from './componentes/pildora.js';
-import {coloresDeEstilo, definicionDe, DEFINICIONES_ESTILOS} from './estilos/estilos.js';
+import {VueloArchivo} from './componentes/vueloArchivo.js';
+import {clasesDeRaiz, coloresDeEstilo, definicionDe} from './estilos/estilos.js';
 import {AlertaBluetooth} from './vistas/alertaBluetooth.js';
 import {AlertaEnergia} from './vistas/alertaEnergia.js';
 import {AlertaGenerica} from './vistas/alertaGenerica.js';
 import {AlertaIndicador} from './vistas/alertaIndicador.js';
 import {AlertaNotificacion} from './vistas/alertaNotificacion.js';
 import {AlertaPortapapeles} from './vistas/alertaPortapapeles.js';
+import {AlertaBandeja} from './vistas/alertaBandeja.js';
 import {AlertaRecordatorio} from './vistas/alertaRecordatorio.js';
 import {AlertaTemporizador} from './vistas/alertaTemporizador.js';
+import {ICONOS} from './iconos.js';
+import {AlertaAviso} from './vistas/alertaAviso.js';
+import {AlertaModo} from './vistas/alertaModo.js';
+import {AlertaTerminal} from './vistas/alertaTerminal.js';
 import {PAGINAS, VistaExpandida} from './vistas/vistaExpandida.js';
 import {AJUSTES, ajuste} from '../logica/ajustes.js';
 import {
     ACTIVIDADES, ALTO_CAPSULA_PX, ANCHO_ALERTA_COMPACTA_PX, ANCHO_ALERTA_PX, ANCHO_EXPANDIDO_PX,
     ANCHO_VENTANA_PX, DURACION_CAMBIO_COLOR_MS, ESTADOS, LADO_BURBUJA_PX, MARGEN_PANTALLA_PX,
-    MARGEN_ZONA_CLIC_PX, RADIO_ALERTA_PX, RADIO_TARJETA_PX, RESORTES, SEPARACION_BURBUJA_PX, SEPARACION_MENU_PX,
-    TIEMPO_CIERRE_AL_SALIR_MS, TIPOS_ALERTA,
+    MARGEN_ZONA_CLIC_PX, RADIO_ALERTA_PX, RADIO_TARJETA_PX, RADIOS_FORMA, RESORTES, SEPARACION_BURBUJA_PX, SEPARACION_MENU_PX,
+    TIPOS_ALERTA, FASES_BANDEJA,
 } from '../logica/constantes.js';
 import {protegido, registrarDepuracion} from '../nucleo/registro.js';
 
 /** Alertas que caben en la isla estrecha. */
-const ALERTAS_COMPACTAS = new Set([TIPOS_ALERTA.INDICADOR, TIPOS_ALERTA.PORTAPAPELES]);
+const ALERTAS_COMPACTAS = new Set([TIPOS_ALERTA.INDICADOR, TIPOS_ALERTA.PORTAPAPELES, TIPOS_ALERTA.MODO]);
+
+/** Alertas que solo informan: tocarlas las quita, sin abrir la isla. */
+const ALERTAS_SOLO_AVISO = new Set([
+    TIPOS_ALERTA.INDICADOR, TIPOS_ALERTA.MODO, TIPOS_ALERTA.RED, TIPOS_ALERTA.IMPRESION, TIPOS_ALERTA.PANTALLA,
+    TIPOS_ALERTA.LLUVIA, TIPOS_ALERTA.DESCANSO, TIPOS_ALERTA.TELEFONO,
+]);
 
 /** Tinte apagado (transparente). */
 const SIN_TINTE = 'rgba(0, 0, 0, 0)';
@@ -68,10 +80,8 @@ export class IslaUI {
         this._contenedorBurbuja = crear('div', 'isla-burbuja isla-oculto', [this._burbuja.elemento]);
         this._zona = crear('div', 'isla-zona', [this._forma.elemento, this._contenedorBurbuja]);
         this._menu = new MenuContextual({
-            cambiarEstilo: estilo => acciones.cambiarEstilo(estilo),
             abrirAjustes: () => acciones.abrirAjustes(),
             ocultar: () => acciones.ocultar(),
-            abrirRegistro: () => acciones.abrirRegistro(),
             salir: () => acciones.salir(),
         }, () => this._informarZona());
         this._raiz = raiz;
@@ -82,8 +92,14 @@ export class IslaUI {
             clima: acciones.clima,
             multimedia: acciones.multimedia,
             notificaciones: acciones.notificaciones,
+            portapapeles: acciones.portapapeles,
+            bandeja: acciones.bandeja,
+            notas: acciones.notas,
             temporizador: acciones.temporizador,
             calendario: acciones.calendario,
+            sistema: acciones.sistema,
+            apps: acciones.apps,
+            controles: acciones.controles,
         }, () => {
             this._ajustarExpandida();
             this._actualizarTinte();
@@ -97,6 +113,7 @@ export class IslaUI {
             [TIPOS_ALERTA.INDICADOR]: () => new AlertaIndicador(),
             [TIPOS_ALERTA.ENERGIA]: () => new AlertaEnergia(),
             [TIPOS_ALERTA.PORTAPAPELES]: () => new AlertaPortapapeles(),
+            [TIPOS_ALERTA.BANDEJA]: () => new AlertaBandeja(),
             [TIPOS_ALERTA.BLUETOOTH]: () => new AlertaBluetooth(),
             [TIPOS_ALERTA.NOTIFICACION]: () => new AlertaNotificacion({alResponder: datos => acciones.notificaciones.responder(datos)}),
             [TIPOS_ALERTA.TEMPORIZADOR]: () => new AlertaTemporizador({
@@ -106,6 +123,21 @@ export class IslaUI {
             [TIPOS_ALERTA.RECORDATORIO]: () => new AlertaRecordatorio({
                 listo: () => acciones.descartarAlerta(this._vista?.alerta?.clave),
             }),
+            [TIPOS_ALERTA.TERMINAL]: () => new AlertaTerminal(),
+            [TIPOS_ALERTA.MODO]: () => new AlertaModo(),
+            [TIPOS_ALERTA.USB]: () => new AlertaAviso({
+                alPulsarBoton: datos => {
+                    acciones.descartarAlerta(`usb-${datos.id}`);
+                    acciones.usb.expulsar(datos.id);
+                },
+            }),
+            [TIPOS_ALERTA.PANTALLA]: () => new AlertaAviso({alPulsarBoton: (_datos, modo) => acciones.pantallas.cambiarModo(modo)}),
+            [TIPOS_ALERTA.RED]: () => new AlertaAviso(),
+            [TIPOS_ALERTA.IMPRESION]: () => new AlertaAviso(),
+            [TIPOS_ALERTA.LLUVIA]: () => new AlertaAviso(),
+            [TIPOS_ALERTA.DESCANSO]: () => new AlertaAviso(),
+            // En Windows solo sale si no se pudo enviar algo al celular (sin batería: KDE Connect no la da).
+            [TIPOS_ALERTA.TELEFONO]: () => new AlertaAviso({fijos: {icono: ICONOS.CELULAR, tono: 'rojo'}}),
         };
 
         this._interaccion = new GestorInteraccion({
@@ -122,10 +154,17 @@ export class IslaUI {
                 this._menu.cerrar();
                 this._cerrarSiAbierta();
             },
+            // Con la isla abierta, ← → cambian de página.
+            flecha: paso => {
+                if (this._vista?.estado === ESTADOS.EXPANDIDO)
+                    this._expandida.cambiarPagina(paso);
+            },
         });
 
         /** Brillo del canto del vidrio cerca del puntero (solo en el estilo vidrio). */
         this._luz = new LuzVidrio(this._zona, [this._forma.elemento, this._contenedorBurbuja]);
+        /** El archivo soltado vuela hasta "En la bandeja". */
+        this._vuelo = new VueloArchivo(this._raiz);
 
         this.aplicarEstilo(ajuste(AJUSTES.ESTILO_ISLA));
     }
@@ -150,17 +189,79 @@ export class IslaUI {
     }
 
     /**
-     * @param {string} estilo - Uno de ESTILOS_ISLA.
+     * Pone las clases del estilo, del tema y de la forma (los lee de los ajustes).
+     * @param {string} [estilo] - Uno de ESTILOS_ISLA (por defecto, el del ajuste).
      */
-    aplicarEstilo(estilo) {
+    aplicarEstilo(estilo = ajuste(AJUSTES.ESTILO_ISLA)) {
         const definicion = definicionDe(estilo);
-        for (const otra of Object.values(DEFINICIONES_ESTILOS))
-            this._raiz.classList.toggle(otra.clase, otra === definicion);
+        const {poner, quitar} = clasesDeRaiz(estilo, ajuste(AJUSTES.TEMA_ISLA), ajuste(AJUSTES.FORMA_ISLA));
+        this._raiz.classList.remove(...quitar);
+        this._raiz.classList.add(...poner);
         this._luz.establecerActiva(definicion.luzQueSigue);
-        if (this._vista) {
-            this._aplicarColores(this._vista);
-            this._actualizarTinte();
+        // Se vuelve a dibujar: la forma elegida cambia los radios.
+        if (this._vista)
+            this.mostrarVista(this._vista);
+    }
+
+    /**
+     * El atajo de teclado: abre la isla, o la cierra si ya está abierta. Al abrirla toma el
+     * teclado: ← → cambian de página y Esc la cierra.
+     */
+    alternarConAtajo() {
+        this._menu.cerrar();
+        if (this._vista?.estado === ESTADOS.EXPANDIDO) {
+            this._cerrarSiAbierta();
+        } else {
+            this._acciones.abrirTarjeta();
+            this._acciones.tomarTeclado();
         }
+    }
+
+    /**
+     * Un arrastre de archivos pasa sobre la isla: su copia se ve encima, atraída hacia el destino
+     * marcado (con dos destinos, el que está debajo).
+     * @param {number} x - Puntero (px de la ventana).
+     * @param {number} y
+     */
+    seguirArrastre(x, y) {
+        const alerta = this._alertaBandejaVisible();
+        alerta?.elegirDestino(x);
+        let centro = alerta?.centroDeAtraccion() ?? null;
+        if (!centro) {
+            const caja = this._forma.elemento.getBoundingClientRect();
+            centro = {x: caja.left + caja.width / 2, y: caja.top + caja.height / 2};
+        }
+        this._vuelo.seguir(x, y, centro);
+    }
+
+    /**
+     * La imagen de lo que se arrastra encima (miniatura del Explorador, o null).
+     * @param {string|null} imagen
+     */
+    mostrarArrastre(imagen) {
+        this._vuelo.mostrar(imagen);
+    }
+
+    /** Lo arrastrado salió de la isla sin soltarse: su copia se desvanece. */
+    retirarArrastre() {
+        this._vuelo.retirar();
+    }
+
+    /**
+     * Adónde va lo que se acaba de soltar: 'celular' si se soltó sobre ese destino.
+     * @returns {'bandeja'|'celular'}
+     */
+    destinoArrastre() {
+        return this._alertaBandejaVisible()?.destino ?? 'bandeja';
+    }
+
+    /**
+     * Se soltó sobre la isla: el archivo espera a "En la bandeja" para volar hasta ella.
+     * @param {number} x - Px de la ventana.
+     * @param {number} y
+     */
+    soltarArrastre(x, y) {
+        this._vuelo.soltar(x, y);
     }
 
     /** Clic fuera de la isla (lo detecta la parte nativa): se cierra lo abierto. */
@@ -173,6 +274,7 @@ export class IslaUI {
         this._cancelarCierre();
         this._interaccion.destruir();
         this._luz.destruir();
+        this._vuelo.destruir();
         this._forma.destruir();
         this._pildora.destruir();
         this._expandida.destruir();
@@ -188,7 +290,7 @@ export class IslaUI {
         const actividadAntes = this._pildora.actividad;
         this._pildora.actualizar(principal, vista);
         const {ancho} = this._forma.medir(this._pildora.elemento);
-        const forma = {ancho: Math.max(ancho, ALTO_CAPSULA_PX), alto: ALTO_CAPSULA_PX, radio: ALTO_CAPSULA_PX / 2};
+        const forma = {ancho: Math.max(ancho, ALTO_CAPSULA_PX), alto: ALTO_CAPSULA_PX, radio: this._radio('capsula', ALTO_CAPSULA_PX / 2)};
 
         const veniaDeOtroModo = this._modo !== MODOS_FORMA.CAPSULA;
         if (this._modo === MODOS_FORMA.EXPANDIDA)
@@ -211,13 +313,18 @@ export class IslaUI {
         const alerta = vista.alerta;
         const vistaAlerta = this._vistaDeAlerta(alerta.tipo);
         vistaAlerta.actualizar(alerta.datos ?? {}, vista);
+        // Lo que se acaba de soltar vuela hasta la miniatura de "En la bandeja" (o "Enviado al celular").
+        const conVuelo = alerta.tipo === TIPOS_ALERTA.BANDEJA && this._vuelo.esperando &&
+            [FASES_BANDEJA.GUARDADO, FASES_BANDEJA.ENVIADO].includes(alerta.datos?.fase);
+        if (conVuelo)
+            vistaAlerta.esperarVuelo();
 
         const otroEnvio = alerta.orden !== this._ordenAlertaMostrada;
         this._ordenAlertaMostrada = alerta.orden;
         const ancho = ALERTAS_COMPACTAS.has(alerta.tipo) ? ANCHO_ALERTA_COMPACTA_PX : ANCHO_ALERTA_PX;
         const {alto} = this._forma.medir(vistaAlerta.elemento, {ancho});
         const compacta = ALERTAS_COMPACTAS.has(alerta.tipo);
-        const forma = {ancho, alto, radio: compacta ? alto / 2 : RADIO_ALERTA_PX};
+        const forma = {ancho, alto, radio: compacta ? this._radio('capsula', alto / 2) : this._radio('tarjeta', RADIO_ALERTA_PX)};
 
         const entra = this._modo !== MODOS_FORMA.ALERTA || this._forma.contenido !== vistaAlerta.elemento;
         this._modo = MODOS_FORMA.ALERTA;
@@ -228,6 +335,10 @@ export class IslaUI {
         promesa.then(() => this._informarZona());
         if (entra || otroEnvio)
             vistaAlerta.animarEntrada?.();
+        if (conVuelo) {
+            this._vuelo.aterrizar(vistaAlerta.miniatura, alerta.datos.archivos?.[0]?.icono ?? null,
+                protegido('bandeja: llegó el archivo', () => vistaAlerta.recibirVuelo()));
+        }
     }
 
     _mostrarExpandida(vista) {
@@ -250,9 +361,29 @@ export class IslaUI {
             ancho: ANCHO_EXPANDIDO_PX,
             medirAlto: () => this._expandida.altoNecesario(),
         });
-        const promesa = this._forma.mostrar(this._expandida.elemento, {ancho: ANCHO_EXPANDIDO_PX, alto, radio: RADIO_TARJETA_PX, resorte});
+        const promesa = this._forma.mostrar(this._expandida.elemento, {
+            ancho: ANCHO_EXPANDIDO_PX, alto, radio: this._radio('tarjeta', RADIO_TARJETA_PX), resorte,
+        });
         promesa.then(() => this._informarZona());
         this._informarZona();
+    }
+
+    /**
+     * El radio según la forma elegida (si el estilo la admite).
+     * @param {'capsula'|'tarjeta'} cual
+     * @param {number} deSiempre - El radio de la forma "cápsula".
+     * @returns {number}
+     */
+    _radio(cual, deSiempre) {
+        if (!definicionDe(ajuste(AJUSTES.ESTILO_ISLA)).formas)
+            return deSiempre;
+        return RADIOS_FORMA[ajuste(AJUSTES.FORMA_ISLA)]?.[cual] ?? deSiempre;
+    }
+
+    /** @returns {AlertaBandeja|null} La alerta de la bandeja, si es la que se ve. */
+    _alertaBandejaVisible() {
+        const alerta = this._alertas.get(TIPOS_ALERTA.BANDEJA);
+        return alerta && this._modo === MODOS_FORMA.ALERTA && this._forma.contenido === alerta.elemento ? alerta : null;
     }
 
     _vistaDeAlerta(tipo) {
@@ -342,13 +473,23 @@ export class IslaUI {
         if (vista.estado === ESTADOS.ALERTA && vista.alerta) {
             const {tipo, clave, datos} = vista.alerta;
             this._acciones.descartarAlerta(clave);
-            // Tocar una notificación abre su app (el chat), como el aviso de Windows.
-            if (tipo === TIPOS_ALERTA.NOTIFICACION) {
+            // Tocar una notificación abre su app (el chat), como el aviso de Windows. "Terminó",
+            // la terminal.
+            if (tipo === TIPOS_ALERTA.NOTIFICACION || tipo === TIPOS_ALERTA.TERMINAL) {
                 this._acciones.notificaciones.activar(datos, [datos.id]);
                 return;
             }
+            // La memoria recién conectada: se abre en el Explorador.
+            if (tipo === TIPOS_ALERTA.USB) {
+                if (datos?.botones?.length)
+                    this._acciones.usb.abrir(datos.id);
+                return;
+            }
+            // "En la bandeja": abre su página.
+            if (tipo === TIPOS_ALERTA.BANDEJA)
+                this._paginaPedida = PAGINAS.BANDEJA;
             // Tocar otra alerta la quita y abre la isla (como en el iPhone).
-            if (tipo !== TIPOS_ALERTA.INDICADOR)
+            if (!ALERTAS_SOLO_AVISO.has(tipo))
                 this._acciones.abrirTarjeta();
             return;
         }
@@ -360,7 +501,11 @@ export class IslaUI {
         const secundaria = this._vista?.actividades?.secundaria;
         if (!secundaria)
             return;
-        if (secundaria !== ACTIVIDADES.AURICULARES)
+        if (secundaria === ACTIVIDADES.AURICULARES)
+            this._paginaPedida = PAGINAS.DISPOSITIVOS;
+        else if (secundaria === ACTIVIDADES.DESCARGA)
+            this._paginaPedida = PAGINAS.BANDEJA;
+        else
             this._acciones.establecerActividadPreferida(secundaria);
         this._acciones.abrirTarjeta();
     }
@@ -382,14 +527,16 @@ export class IslaUI {
     _alSalir() {
         if (this._vista?.estado === ESTADOS.ALERTA)
             this._acciones.mantenerAlerta(false);
-        if (this._vista?.estado !== ESTADOS.EXPANDIDO || this._menu.abierto)
+        // Escribiendo una nota, la isla no se cierra sola (se cierra con un clic fuera).
+        if (this._vista?.estado !== ESTADOS.EXPANDIDO || this._menu.abierto || this._expandida.escribiendo)
             return;
         this._cancelarCierre();
-        // Temporizador de una sola vez (excepción permitida): cerrar al salir con el puntero.
+        // Temporizador de una sola vez (excepción permitida): cerrar al salir con el puntero
+        // (ajuste "Cierre automático").
         this._idCierre = setTimeout(protegido('isla: cierre al salir', () => {
             this._idCierre = 0;
             this._cerrarSiAbierta();
-        }), TIEMPO_CIERRE_AL_SALIR_MS);
+        }), ajuste(AJUSTES.TIEMPO_CIERRE_MS));
     }
 
     _cerrarSiAbierta() {

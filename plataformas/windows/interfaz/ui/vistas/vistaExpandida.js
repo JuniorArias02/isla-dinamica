@@ -2,20 +2,29 @@
 // SPDX-FileCopyrightText: 2026 JuniorArias02
 
 /**
- * VistaExpandida — la isla abierta: un carrusel de páginas (Calendario, Clima, Música,
- * Notificaciones, Temporizador) con puntos debajo. Al cambiar de página avisa con `alCambiarPagina`
- * para que la isla ajuste su alto a la página nueva.
+ * VistaExpandida — la isla abierta: arriba la fecha (lleva al calendario) y la hora; debajo un
+ * carrusel de páginas (Calendario, Clima, Música, Notificaciones, Bandeja, Portapapeles, Notas, Dispositivos, Controles, Sistema, Apps, Temporizador) con puntos
+ * (debajo, o en columna a la derecha con el estilo Sólido). Al cambiar de página avisa con
+ * `alCambiarPagina` para que la isla ajuste su alto a la página nueva.
  */
 
-import {crear} from '../dom.js';
+import {crear, ponerTexto} from '../dom.js';
 import {animar, animarConResorte} from '../movimiento.js';
 import {PaginaCalendario} from './paginaCalendario.js';
 import {PaginaClima} from './paginaClima.js';
+import {PaginaControles} from './paginaControles.js';
+import {PaginaDispositivos} from './paginaDispositivos.js';
 import {PaginaMusica} from './paginaMusica.js';
 import {PaginaNotificaciones} from './paginaNotificaciones.js';
+import {PaginaPortapapeles} from './paginaPortapapeles.js';
+import {PaginaBandeja} from './paginaBandeja.js';
+import {PaginaNotas} from './paginaNotas.js';
+import {PaginaSistema} from './paginaSistema.js';
+import {PaginaApps} from './paginaApps.js';
 import {PaginaTemporizador} from './paginaTemporizador.js';
 import {ACTIVIDADES, ESTADOS_TEMPORIZADOR, RESORTES} from '../../logica/constantes.js';
 import {protegido} from '../../nucleo/registro.js';
+import {AJUSTES, ajuste} from '../../logica/ajustes.js';
 
 /** Nombres de las páginas, en el orden del carrusel. */
 export const PAGINAS = Object.freeze({
@@ -23,6 +32,13 @@ export const PAGINAS = Object.freeze({
     CLIMA: 'clima',
     MUSICA: 'musica',
     NOTIFICACIONES: 'notificaciones',
+    BANDEJA: 'bandeja',
+    PORTAPAPELES: 'portapapeles',
+    NOTAS: 'notas',
+    DISPOSITIVOS: 'dispositivos',
+    CONTROLES: 'controles',
+    SISTEMA: 'sistema',
+    APPS: 'apps',
     TEMPORIZADOR: 'temporizador',
 });
 
@@ -45,16 +61,35 @@ export class VistaExpandida {
             [PAGINAS.CLIMA]: new PaginaClima(acciones.clima),
             [PAGINAS.MUSICA]: new PaginaMusica(acciones.multimedia),
             [PAGINAS.NOTIFICACIONES]: new PaginaNotificaciones(acciones.notificaciones),
+            [PAGINAS.BANDEJA]: new PaginaBandeja(acciones.bandeja),
+            [PAGINAS.PORTAPAPELES]: new PaginaPortapapeles(acciones.portapapeles),
+            [PAGINAS.NOTAS]: new PaginaNotas(acciones.notas),
+            [PAGINAS.DISPOSITIVOS]: new PaginaDispositivos(),
+            [PAGINAS.CONTROLES]: new PaginaControles(acciones.controles),
+            [PAGINAS.SISTEMA]: new PaginaSistema(acciones.sistema),
+            [PAGINAS.APPS]: new PaginaApps(acciones.apps),
             [PAGINAS.TEMPORIZADOR]: new PaginaTemporizador(acciones.temporizador),
         };
         this._alCambiarPagina = alCambiarPagina;
         this._pista = crear('div', 'isla-carrusel-pista', Object.values(this._paginas).map(pagina => pagina.elemento));
         this._puntos = crear('div', 'isla-carrusel-puntos');
         this._carrusel = crear('div', 'isla-carrusel', [this._pista]);
-        this.elemento = crear('div', 'isla-expandida', [this._carrusel, this._puntos]);
+        this._fecha = crear('button', 'isla-cabecera-fecha isla-captura-clic');
+        this._fecha.type = 'button';
+        this._fecha.addEventListener('click', protegido('expandida: fecha', evento => {
+            evento.stopPropagation();
+            this._irA(PAGINAS.CALENDARIO);
+        }));
+        this._hora = crear('span', 'isla-cabecera-hora');
+        const cabecera = crear('div', 'isla-cabecera', [this._fecha, this._hora]);
+        const cuerpo = crear('div', 'isla-expandida-cuerpo', [this._carrusel, this._puntos]);
+        this.elemento = crear('div', 'isla-expandida', [cabecera, cuerpo]);
+        this._cabecera = cabecera;
 
         this._disponibles = [PAGINAS.CALENDARIO];
         this._actual = PAGINAS.CALENDARIO;
+        // Una página cambió su alto por dentro (pestañas, listas): la isla se ajusta.
+        this.elemento.addEventListener('isla-cambio-alto', protegido('expandida: cambio de alto', () => this._alCambiarPagina?.()));
     }
 
     /** @returns {string} Página que se ve (PAGINAS). */
@@ -77,15 +112,26 @@ export class VistaExpandida {
         const altoPagina = this.elementoActual.offsetHeight;
         this._carrusel.style.height = `${altoPagina}px`;
         const estilo = getComputedStyle(this.elemento);
-        const conPuntos = !this._puntos.classList.contains('isla-oculto');
-        const altoPuntos = conPuntos ? this._puntos.offsetHeight + parseFloat(getComputedStyle(this._puntos).marginTop || '0') : 0;
-        return altoPagina + altoPuntos + parseFloat(estilo.paddingTop) + parseFloat(estilo.paddingBottom);
+        const estiloPuntos = getComputedStyle(this._puntos);
+        // Con los puntos en columna (Sólido) no suman alto: van al lado.
+        const puntosDebajo = !this._puntos.classList.contains('isla-oculto') && estiloPuntos.position !== 'absolute';
+        const altoPuntos = puntosDebajo ? this._puntos.offsetHeight + parseFloat(estiloPuntos.marginTop || '0') : 0;
+        const estiloCabecera = getComputedStyle(this._cabecera);
+        const altoCabecera = this._cabecera.offsetHeight + parseFloat(estiloCabecera.marginBottom || '0');
+        return altoCabecera + altoPagina + altoPuntos + parseFloat(estilo.paddingTop) + parseFloat(estilo.paddingBottom);
+    }
+
+    /** @returns {boolean} Se está escribiendo una nota (la isla no se cierra sola). */
+    get escribiendo() {
+        return this._paginas[PAGINAS.NOTAS].escribiendo;
     }
 
     /**
      * @param {object} vista - Vista del controlador.
      */
     actualizar(vista) {
+        ponerTexto(this._fecha, vista.reloj?.fecha ?? '');
+        ponerTexto(this._hora, vista.reloj?.hora ?? '');
         const temporizadorEnMarcha = [ESTADOS_TEMPORIZADOR.CORRIENDO, ESTADOS_TEMPORIZADOR.PAUSADO].includes(vista.temporizador?.estado);
         const disponibles = [PAGINAS.CALENDARIO];
         if (vista.clima)
@@ -94,6 +140,20 @@ export class VistaExpandida {
             disponibles.push(PAGINAS.MUSICA);
         if (vista.notificaciones?.length > 0)
             disponibles.push(PAGINAS.NOTIFICACIONES);
+        if (vista.bandeja?.length > 0 || vista.descargas?.length > 0)
+            disponibles.push(PAGINAS.BANDEJA);
+        if (vista.portapapeles?.length > 0)
+            disponibles.push(PAGINAS.PORTAPAPELES);
+        if (vista.notas?.activas)
+            disponibles.push(PAGINAS.NOTAS);
+        if (vista.dispositivos?.length > 0)
+            disponibles.push(PAGINAS.DISPOSITIVOS);
+        if (vista.controles)
+            disponibles.push(PAGINAS.CONTROLES);
+        if (ajuste(AJUSTES.PAGINA_SISTEMA))
+            disponibles.push(PAGINAS.SISTEMA);
+        if (ajuste(AJUSTES.PAGINA_APPS))
+            disponibles.push(PAGINAS.APPS);
         disponibles.push(PAGINAS.TEMPORIZADOR);
         // Si la pista desaparece estando en su página, se vuelve a la primera.
         this._disponibles = disponibles;

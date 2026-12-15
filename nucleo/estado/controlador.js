@@ -32,8 +32,24 @@ import {
     TIPOS_ALERTA,
     TIEMPO_ALERTA_LLAMADA_MS,
     TIEMPO_MAXIMO_LLAMADA_SONANDO_MS,
+    TELEFONO,
+    TIEMPO_ALERTA_TELEFONO_MS,
+    TIEMPO_ALERTA_USB_MS,
+    TIEMPO_ALERTA_RED_MS,
+    TIEMPO_ALERTA_IMPRESION_MS,
+    TIEMPO_ALERTA_PANTALLA_MS,
+    TIEMPO_ALERTA_LLUVIA_MS,
+    CLIMA,
+    ESPERA_SIN_INTERNET_MS,
+    MAXIMO_TRABAJOS_RECORDADOS,
 } from '../constantes.js';
 import {registrarDepuracion, registrarError} from '../registro.js';
+import {avisoDeTelefono, datosAvisoTelefono, mismoTelefono} from '../dominio/telefono.js';
+import {datosAvisoUsb} from '../dominio/usb.js';
+import {cambiosDeRed, datosAvisoRed} from '../dominio/red.js';
+import {datosAvisoImpresion} from '../dominio/impresion.js';
+import {datosAvisoPantalla, pantallaNueva} from '../dominio/pantallas.js';
+import {datosAvisoLluvia} from '../dominio/clima.js';
 
 const MS_POR_MINUTO = 60 * 1000;
 
@@ -47,12 +63,22 @@ const MS_POR_MINUTO = 60 * 1000;
  * @property {{hora: string, fecha: string}|null} reloj - Hora y fecha actuales.
  * @property {{estado: string, lugar: object|null, datos: object|null, actualizadoMs: number, enReposo: boolean}|null} clima
  *   Clima de la ciudad elegida (null si el usuario no lo quiere ver).
+ * @property {object[]} portapapeles - Historial del portapapeles, la copia más nueva primero
+ *   (vacío si el usuario no lo quiere; ver nucleo/dominio/portapapeles.js).
+ * @property {object[]} bandeja - Bandeja de archivos, el grupo más nuevo primero (ver nucleo/dominio/bandeja.js).
+ * @property {{nombre: string, progreso: number|null}[]} descargas - Descargas del navegador en curso
+ * @property {import('../dominio/telefono.js').Telefono|null} telefono - El celular vinculado (KDE Connect), si está al alcance
+ *   (`progreso` de 0 a 1, o null si el navegador no lo dice).
+ * @property {{activas: boolean, lista: string[]}} notas - Notas rápidas, la más nueva primero
+ *   (`activas`: el usuario quiere su página).
  * @property {object[]} notificaciones - Recientes, la más nueva primero.
  * @property {boolean} respuestasListas - Se pueden responder chats desde la isla (el complemento
  *   del navegador está conectado; ver nucleo/dominio/respuestas.js).
  * @property {{estado: string, totalMs: number, restanteMs: number}|null} temporizador
  * @property {{microfono: boolean, camara: boolean, pantalla: boolean}} privacidad - Qué se está usando.
  * @property {{noMolestar: boolean, avion: boolean}} modos - "No molestar" y modo avión.
+ * @property {object|null} controles - Centro de control (wifi, bluetooth, volumen, brillo, bateria,
+ *   teclado, sistema), solo en las plataformas que lo tienen; null si no hay.
  * @property {{hayCalendarios: boolean, inicioSemana: number, eventos: object[]}} calendario - Eventos del mes.
  * @property {{grabando: boolean, transcurridoMs: number}} grabacion - Grabación de pantalla en curso.
  * @property {{enLlamada: boolean, id: string|null, nombre: string, transcurridoMs: number, silenciado: boolean}} llamada
@@ -90,6 +116,26 @@ export class ControladorIsla {
 
         /** Clima (null si está apagado). */
         this._clima = null;
+        /** Historial del portapapeles (vacío si está apagado). */
+        this._portapapeles = [];
+        this._bandeja = [];
+        this._notas = {activas: false, lista: []};
+        this._descargas = [];
+        this._telefono = null;
+        /** El último celular que se fue: {id, enMs} (para no avisar si vuelve enseguida). */
+        this._telefonoQueSeFue = null;
+        /** La última lectura de la red, si "Sin internet" espera para salir y si ya salió. */
+        this._red = null;
+        this._idSinInternet = null;
+        this._sinInternetAvisado = false;
+        /** Trabajos de impresión en curso: id → último estado y páginas. */
+        this._trabajosImpresion = new Map();
+        this._trabajosAcabados = new Set();
+        /** Las pantallas de la última lectura y la última que se avisó (para su modo). */
+        this._pantallas = null;
+        this._pantallaAvisada = null;
+        /** Cuándo se avisó "Va a llover" (reloj monótono), para no repetirlo. */
+        this._lluviaAvisadaMs = null;
 
         /** @type {object[]} Notificaciones recientes (la más nueva primero). */
         this._notificaciones = [];
@@ -106,6 +152,8 @@ export class ControladorIsla {
         /** @type {{microfono: boolean, camara: boolean, pantalla: boolean}} */
         this._privacidad = {microfono: false, camara: false, pantalla: false};
         this._modos = {noMolestar: false, avion: false};
+        /** @type {object|null} Centro de control (null si la plataforma no lo tiene). */
+        this._controles = null;
         this._calendario = {hayCalendarios: false, inicioSemana: 1, eventos: []};
         this._grabacion = {grabando: false, transcurridoMs: 0};
         this._llamada = {enLlamada: false, id: null, nombre: '', transcurridoMs: 0, silenciado: false};
@@ -308,6 +356,196 @@ export class ControladorIsla {
      */
     actualizarClima(clima) {
         this._clima = clima;
+        this._avisarLluvia(clima);
+        this._emitirVista();
+    }
+
+    /** "Va a llover" (con clima.avisarLluvia): una vez, y no otra en AVISO_LLUVIA_REPETIR_MS. */
+    _avisarLluvia(clima) {
+        const minutos = clima?.datos?.lluviaEn;
+        if (!clima?.avisarLluvia || !Number.isFinite(minutos))
+            return;
+        const ahoraMs = this._programador.monotonicoMs();
+        if (this._lluviaAvisadaMs !== null && ahoraMs - this._lluviaAvisadaMs < CLIMA.AVISO_LLUVIA_REPETIR_MS)
+            return;
+        this._lluviaAvisadaMs = ahoraMs;
+        this.agregarAlerta({tipo: TIPOS_ALERTA.LLUVIA, clave: 'lluvia', duracionMs: TIEMPO_ALERTA_LLUVIA_MS, datos: datosAvisoLluvia(minutos)});
+    }
+
+    /**
+     * Informa el historial del portapapeles (vacío si el usuario lo apagó).
+     * @param {object[]} entradas
+     */
+    actualizarPortapapeles(entradas) {
+        this._portapapeles = entradas ?? [];
+        this._emitirVista();
+    }
+
+    /**
+     * Informa la bandeja de archivos (ver nucleo/dominio/bandeja.js).
+     * @param {object[]} entradas
+     */
+    actualizarBandeja(entradas) {
+        this._bandeja = entradas ?? [];
+        this._emitirVista();
+    }
+
+    /**
+     * Descargas del navegador en curso (ver nucleo/dominio/descargas.js).
+     * @param {{nombre: string, progreso: number|null}[]} descargas
+     */
+    actualizarDescargas(descargas) {
+        this._descargas = descargas ?? [];
+        this._emitirVista();
+    }
+
+    /**
+     * El celular vinculado (ver nucleo/dominio/telefono.js), o null si no hay ninguno al alcance.
+     * @param {import('../dominio/telefono.js').Telefono|null} telefono
+     */
+    actualizarTelefono(telefono) {
+        const actual = telefono ?? null;
+        if (mismoTelefono(actual, this._telefono))
+            return;
+        const anterior = this._telefono;
+        this._telefono = actual;
+        this._avisarTelefono(anterior, actual);
+        this._emitirVista();
+    }
+
+    /**
+     * Aviso del celular: se conectó o le queda poca batería (nucleo/dominio/telefono.js). Si
+     * vuelve enseguida tras irse (su Wi-Fi duerme a ratos), no se avisa otra vez.
+     */
+    _avisarTelefono(anterior, actual) {
+        const ahoraMs = this._programador.monotonicoMs();
+        if (anterior && actual?.id !== anterior.id)
+            this._telefonoQueSeFue = {id: anterior.id, enMs: ahoraMs};
+        const seFue = this._telefonoQueSeFue;
+        const volvioEnseguida = Boolean(actual && seFue?.id === actual.id && ahoraMs - seFue.enMs < TELEFONO.OLVIDAR_MS);
+        const aviso = avisoDeTelefono(anterior, actual, {volvioEnseguida});
+        if (aviso) {
+            this.agregarAlerta({
+                tipo: TIPOS_ALERTA.TELEFONO, clave: 'telefono', duracionMs: TIEMPO_ALERTA_TELEFONO_MS,
+                datos: datosAvisoTelefono(actual, aviso),
+            });
+        } else if (actual) {
+            // La batería llega un momento después de conectarse: el aviso a la vista se completa.
+            this.actualizarAlerta('telefono', {bateria: actual.bateria, cargando: actual.cargando});
+        }
+    }
+
+    /**
+     * Un aviso del celular que no sale de KDE Connect (ej. "Enviado").
+     * @param {{titulo: string, detalle: string}} datos
+     */
+    avisarTelefono({titulo, detalle}) {
+        this.agregarAlerta({
+            tipo: TIPOS_ALERTA.TELEFONO, clave: 'telefono', duracionMs: TIEMPO_ALERTA_TELEFONO_MS,
+            datos: {titulo, detalle, bateria: null, cargando: false, baja: false},
+        });
+    }
+
+    /**
+     * Una memoria USB: conectada, ya se puede sacar, en uso o no se pudo expulsar.
+     * @param {import('../dominio/usb.js').EventoUsb} evento
+     */
+    avisarUsb(evento) {
+        this.agregarAlerta({
+            tipo: TIPOS_ALERTA.USB, clave: `usb-${evento.id}`, duracionMs: TIEMPO_ALERTA_USB_MS,
+            datos: datosAvisoUsb(evento),
+        });
+    }
+
+    /**
+     * Cómo está la conexión (ver nucleo/dominio/red.js). "Sin internet" espera
+     * ESPERA_SIN_INTERNET_MS: si vuelve antes, no se dice nada; "Conectado" solo sale si antes
+     * salió "Sin internet".
+     * @param {import('../dominio/red.js').EstadoRed} red
+     */
+    actualizarRed(red) {
+        const anterior = this._red;
+        this._red = red;
+        const {seCayo, volvio, vpn} = cambiosDeRed(anterior, red);
+
+        if (red.enLinea || red.propio) {
+            this._programador.cancelar(this._idSinInternet);
+            this._idSinInternet = null;
+        }
+        if (seCayo && !this._idSinInternet) {
+            const perdida = {tipo: 'sin-internet', nombre: anterior.red};
+            this._idSinInternet = this._programador.programar(ESPERA_SIN_INTERNET_MS, () => {
+                this._idSinInternet = null;
+                this._sinInternetAvisado = true;
+                this._avisarRed(perdida);
+            });
+        }
+        if (volvio && this._sinInternetAvisado)
+            this._avisarRed({tipo: 'volvio', nombre: red.red, por: red.tipo});
+        if (red.enLinea || red.propio)
+            this._sinInternetAvisado = false;
+        if (vpn)
+            this._avisarRed(vpn, 'vpn');
+    }
+
+    _avisarRed(aviso, clave = 'red') {
+        this.agregarAlerta({tipo: TIPOS_ALERTA.RED, clave, duracionMs: TIEMPO_ALERTA_RED_MS, datos: datosAvisoRed(aviso)});
+    }
+
+    /**
+     * Las pantallas conectadas (ver nucleo/dominio/pantallas.js). Una externa nueva se avisa con
+     * Extender / Duplicar; si luego cambia el modo, el aviso a la vista lo marca sin volver a salir.
+     * @param {{pantallas: import('../dominio/pantallas.js').Pantalla[], modo: string|null, puedeCambiar: boolean}} estado
+     */
+    actualizarPantallas({pantallas, modo, puedeCambiar}) {
+        const nueva = pantallaNueva(this._pantallas, pantallas);
+        this._pantallas = pantallas;
+        if (nueva) {
+            this._pantallaAvisada = nueva;
+            this.agregarAlerta({
+                tipo: TIPOS_ALERTA.PANTALLA, clave: 'pantalla', duracionMs: TIEMPO_ALERTA_PANTALLA_MS,
+                datos: datosAvisoPantalla(nueva, modo, puedeCambiar),
+            });
+        } else if (this._pantallaAvisada) {
+            this.actualizarAlerta('pantalla', datosAvisoPantalla(this._pantallaAvisada, modo, puedeCambiar));
+        }
+    }
+
+    /**
+     * Un trabajo de impresión cambió (ver nucleo/dominio/impresion.js). Cada estado nuevo se
+     * avisa; si solo avanzan las páginas, se actualiza el aviso a la vista sin volver a salir.
+     * @param {import('../dominio/impresion.js').TrabajoImpresion} trabajo
+     */
+    actualizarImpresion(trabajo) {
+        // CUPS avisa el final dos veces (cambio de estado y "completado"): se dice una.
+        if (this._trabajosAcabados.has(trabajo.id))
+            return;
+        const anterior = this._trabajosImpresion.get(trabajo.id);
+        if (trabajo.final) {
+            this._trabajosImpresion.delete(trabajo.id);
+            this._trabajosAcabados.add(trabajo.id);
+            if (this._trabajosAcabados.size > MAXIMO_TRABAJOS_RECORDADOS)
+                this._trabajosAcabados.delete(this._trabajosAcabados.values().next().value);
+        } else {
+            this._trabajosImpresion.set(trabajo.id, trabajo);
+        }
+        const clave = `impresion-${trabajo.id}`;
+        const datos = datosAvisoImpresion(trabajo);
+        // En cola e imprimiendo se ven igual: solo cambian las páginas, sin volver a salir.
+        if (anterior && datosAvisoImpresion(anterior).titulo === datos.titulo) {
+            if (anterior.paginas !== trabajo.paginas)
+                this.actualizarAlerta(clave, datos);
+            return;
+        }
+        this.agregarAlerta({tipo: TIPOS_ALERTA.IMPRESION, clave, duracionMs: TIEMPO_ALERTA_IMPRESION_MS, datos});
+    }
+
+    /**
+     * Informa las notas rápidas (ver nucleo/dominio/notas.js).
+     * @param {{activas: boolean, lista: string[]}} notas
+     */
+    actualizarNotas(notas) {
+        this._notas = {activas: Boolean(notas?.activas), lista: notas?.lista ?? []};
         this._emitirVista();
     }
 
@@ -460,6 +698,9 @@ export class ControladorIsla {
             ? this._actividadPreferida
             : disponibles[0] ?? ACTIVIDADES.HORA;
         let secundaria = disponibles.find(actividad => actividad !== principal) ?? null;
+        // Sin otra actividad, el círculo muestra una descarga en curso (o, si no, los auriculares).
+        if (!secundaria && this._descargas.length > 0)
+            secundaria = ACTIVIDADES.DESCARGA;
         if (!secundaria && this._dispositivos.length > 0)
             secundaria = ACTIVIDADES.AURICULARES;
 
@@ -496,6 +737,16 @@ export class ControladorIsla {
      */
     actualizarModos(modos) {
         this._modos = modos;
+        this._emitirVista();
+    }
+
+    /**
+     * Centro de control: cada servicio informa su parte (ej. {volumen} o {bateria}) y se
+     * mezcla con lo que ya había.
+     * @param {object} parte - Claves de `Vista.controles` que cambiaron.
+     */
+    actualizarControles(parte) {
+        this._controles = {...this._controles, ...parte};
         this._emitirVista();
     }
 
@@ -588,6 +839,10 @@ export class ControladorIsla {
         this._cancelarTemporizador();
         this._cancelarCaducidad();
         this._cancelarFinLlamadaEntrante();
+        this._programador.cancelar(this._idSinInternet);
+        this._idSinInternet = null;
+        this._trabajosImpresion.clear();
+        this._trabajosAcabados.clear();
         this._llamadaEntrante = null;
         this._colaAlertas = [];
         this._alertaActual = null;
@@ -710,11 +965,17 @@ export class ControladorIsla {
             dispositivos: this._dispositivos,
             reloj: this._reloj,
             clima: this._clima,
+            portapapeles: this._portapapeles,
+            bandeja: this._bandeja,
+            notas: this._notas,
+            descargas: this._descargas,
+            telefono: this._telefono,
             notificaciones: this._notificaciones,
             respuestasListas: this._respuestasListas,
             temporizador: this._temporizador,
             privacidad: this._privacidad,
             modos: this._modos,
+            controles: this._controles,
             calendario: this._calendario,
             grabacion: this._grabacion,
             llamada: this._llamada,

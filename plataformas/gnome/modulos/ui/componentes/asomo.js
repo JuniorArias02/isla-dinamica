@@ -239,12 +239,15 @@ export const Asomo = GObject.registerClass({
     }
 
     /**
-     * Liquid Glass: vidrio de verdad en las dos ventanas.
-     * @param {boolean} activo
+     * Vidrio de verdad en las dos ventanas (estilos con vidrio).
+     * @param {string|null} tipo - Valor de TIPOS_VIDRIO, o null sin vidrio.
      */
-    establecerVidrio(activo) {
-        this._actual.vidrio.visible = activo;
-        this._vecina.vidrio.visible = activo;
+    establecerVidrio(tipo) {
+        for (const ventana of [this._actual, this._vecina]) {
+            ventana.vidrio.visible = Boolean(tipo);
+            if (tipo)
+                ventana.vidrio.establecerTipo(tipo);
+        }
     }
 
     /** Se esconde y deja las vistas previas en reposo (sin animaciones corriendo). */

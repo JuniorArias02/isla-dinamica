@@ -6,14 +6,23 @@
 //!   · IMMNotificationClient::OnDefaultDeviceChanged: cambió la salida (p. ej. se conectaron
 //!     unos auriculares): se vuelve a escuchar la nueva.
 //! Cada cambio manda el evento `volumen` {nivel: 0–1, silenciado}.
+//! El centro de control además lo lee y lo cambia (`estado`, `establecer`, `alternar_silencio`).
 
 pub const EVENTO: &str = "volumen";
 
 #[cfg(windows)]
-pub use windows_impl::iniciar;
+pub use windows_impl::{alternar_silencio, establecer, estado, iniciar};
 
 #[cfg(not(windows))]
 pub fn iniciar(_app: tauri::AppHandle) {}
+#[cfg(not(windows))]
+pub fn estado() -> serde_json::Value {
+    serde_json::Value::Null
+}
+#[cfg(not(windows))]
+pub fn establecer(_nivel: f32) {}
+#[cfg(not(windows))]
+pub fn alternar_silencio() {}
 
 #[cfg(windows)]
 mod windows_impl {
@@ -121,6 +130,62 @@ mod windows_impl {
             }
         }
         Ok(())
+    }
+
+    /// La salida de audio por defecto, desde cualquier hilo (los comandos van en hilos sueltos).
+    fn salida_por_defecto() -> Result<IAudioEndpointVolume> {
+        // Si el hilo ya tenía COM, devuelve S_FALSE o "otro modo": da igual, se puede seguir.
+        let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
+        let enumerador: IMMDeviceEnumerator = unsafe { CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)? };
+        salida_actual(&enumerador)
+    }
+
+    /// {nivel: 0–1, silenciado} de la salida actual, o null si no hay.
+    pub fn estado() -> serde_json::Value {
+        let leer = || -> Result<serde_json::Value> {
+            let volumen = salida_por_defecto()?;
+            // CoreAudio · IAudioEndpointVolume · GetMasterVolumeLevelScalar / GetMute.
+            let nivel = unsafe { volumen.GetMasterVolumeLevelScalar()? };
+            let silenciado = unsafe { volumen.GetMute()? }.as_bool();
+            Ok(json!({"nivel": nivel, "silenciado": silenciado}))
+        };
+        leer().unwrap_or_else(|error| {
+            registro::error("volumen: leer", error);
+            serde_json::Value::Null
+        })
+    }
+
+    /// Pone el volumen (0–1). Windows avisa del cambio con OnNotify (y la isla lo ve).
+    pub fn establecer(nivel: f32) {
+        let poner = || -> Result<()> {
+            let volumen = salida_por_defecto()?;
+            // CoreAudio · IAudioEndpointVolume · SetMasterVolumeLevelScalar (y quita el silencio).
+            unsafe {
+                volumen.SetMasterVolumeLevelScalar(nivel.clamp(0.0, 1.0), std::ptr::null())?;
+                if nivel > 0.0 && volumen.GetMute()?.as_bool() {
+                    volumen.SetMute(false, std::ptr::null())?;
+                }
+            }
+            Ok(())
+        };
+        if let Err(error) = poner() {
+            registro::error("volumen: poner", error);
+        }
+    }
+
+    pub fn alternar_silencio() {
+        let alternar = || -> Result<()> {
+            let volumen = salida_por_defecto()?;
+            // CoreAudio · IAudioEndpointVolume · GetMute / SetMute.
+            unsafe {
+                let silenciado = volumen.GetMute()?.as_bool();
+                volumen.SetMute(!silenciado, std::ptr::null())?;
+            }
+            Ok(())
+        };
+        if let Err(error) = alternar() {
+            registro::error("volumen: silenciar", error);
+        }
     }
 
     fn salida_actual(enumerador: &IMMDeviceEnumerator) -> Result<IAudioEndpointVolume> {

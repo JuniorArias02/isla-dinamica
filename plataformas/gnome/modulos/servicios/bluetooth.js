@@ -9,7 +9,8 @@
  * cambia su nivel de batería. No usa sondeo: todo llega por señales D-Bus.
  *
  * Objetos de BlueZ que se leen:
- *   - org.bluez.Device1   → Name, Alias, Icon, Connected
+ *   - org.bluez.Device1   → Name, Alias, Icon, Connected, UUIDs, Modalias (de ahí, el modelo
+ *                           de AirPods: nucleo/dominio/airpods.js)
  *   - org.bluez.Battery1  → Percentage (0–100), puede aparecer segundos después de conectar
  */
 
@@ -17,6 +18,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 import {registrarInfo, registrarAviso, registrarError, protegido} from '../registro.js';
+import {modeloDesdeModalias} from '../../nucleo/dominio/airpods.js';
 
 const SERVICIO_BLUEZ = 'org.bluez';
 const INTERFAZ_DISPOSITIVO = 'org.bluez.Device1';
@@ -138,7 +140,7 @@ export class MonitorBluetooth {
     _obtenerDispositivo(ruta) {
         let dispositivo = this._dispositivos.get(ruta);
         if (!dispositivo) {
-            dispositivo = {ruta, nombre: '', alias: '', icono: '', conectado: false, bateria: null, uuids: []};
+            dispositivo = {ruta, nombre: '', alias: '', icono: '', conectado: false, bateria: null, uuids: [], modelo: null};
             this._dispositivos.set(ruta, dispositivo);
         }
         return dispositivo;
@@ -155,13 +157,17 @@ export class MonitorBluetooth {
             dispositivo.icono = propiedades.Icon;
         if ('UUIDs' in propiedades)
             dispositivo.uuids = propiedades.UUIDs;
+        if ('Modalias' in propiedades)
+            dispositivo.modelo = modeloDesdeModalias(propiedades.Modalias);
         if ('Connected' in propiedades)
             dispositivo.conectado = propiedades.Connected;
 
         if (!notificar || estabaConectado === dispositivo.conectado || !this._esAudio(dispositivo))
             return;
 
-        registrarInfo(`${this._nombreVisible(dispositivo)} ${dispositivo.conectado ? 'conectado' : 'desconectado'}.`);
+        // Sin el nombre (privacidad): solo el modelo, si se conoce.
+        const quien = dispositivo.modelo?.nombre ?? 'Audífonos';
+        registrarInfo(`${quien}: ${dispositivo.conectado ? 'conectados' : 'desconectados'}.`);
         this._emitir(dispositivo.conectado ? EVENTOS_BLUETOOTH.CONECTADO : EVENTOS_BLUETOOTH.DESCONECTADO, dispositivo);
     }
 
@@ -207,7 +213,7 @@ export class MonitorBluetooth {
     }
 
     _esAudio(dispositivo) {
-        return dispositivo.icono?.startsWith('audio-') ||
+        return Boolean(dispositivo.modelo) || dispositivo.icono?.startsWith('audio-') ||
             PATRON_NOMBRE_AUDIO.test(dispositivo.alias || dispositivo.nombre);
     }
 
@@ -223,6 +229,8 @@ export class MonitorBluetooth {
             bateria: dispositivo.bateria,
             // Servicios que anuncia (sirve para saber si habla el protocolo de los AirPods).
             uuids: dispositivo.uuids,
+            // Modelo de AirPods o Beats (o null): icono, modos de ruido y si tiene estuche.
+            modelo: dispositivo.modelo,
         };
     }
 

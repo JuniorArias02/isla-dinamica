@@ -72,6 +72,15 @@ class IndicadorBateria extends St.Widget {
      * color según el nivel.
      * @param {number[]|null} color - RGBA 0–1, o null para el color por nivel.
      */
+    /**
+     * Cambia el icono del centro (solo con centro: 'icono').
+     * @param {string} nombre - Uno de ICONOS.
+     */
+    establecerIcono(nombre) {
+        if (this._centro instanceof St.Icon)
+            this._centro.gicon = icono(nombre);
+    }
+
     establecerColorFijo(color) {
         this._aro.establecerColor(color ?? colorSegunNivel);
     }

@@ -104,11 +104,14 @@
 .isla-cristal .isla-fila-notificacion,
 .isla-cristal .isla-modo-icono-caja,
 .isla-cristal .isla-portapapeles-icono-caja,
+.isla-cristal .isla-bandeja-circulo,
+.isla-cristal .isla-notas-agregar,
 .isla-cristal .isla-temporizador-icono-caja,
 .isla-cristal .isla-grabacion-alerta-caja,
 .isla-cristal .isla-selector-banda,
 .isla-cristal .isla-temporizador-listo,
-.isla-cristal .isla-captura-miniatura.sin-imagen {
+.isla-cristal .isla-captura-miniatura.sin-imagen,
+.isla-cristal .isla-baldosa {
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
 }
 
@@ -118,6 +121,8 @@
 .isla-cristal .isla-temporizador-sumar,
 .isla-cristal .isla-temporizador-cancelar,
 .isla-cristal .isla-selector-ruido-boton,
+.isla-cristal .isla-telefono-sonar,
+.isla-cristal .isla-aviso-boton,
 .isla-cristal .isla-boton-borrar {
     background-gradient-direction: vertical;
     background-gradient-start: rgba(255, 255, 255, 0.30);
@@ -136,6 +141,8 @@
 .isla-cristal .isla-llamada-boton:hover,
 .isla-cristal .isla-temporizador-sumar:hover,
 .isla-cristal .isla-selector-ruido-boton:hover,
+.isla-cristal .isla-telefono-sonar:hover,
+.isla-cristal .isla-aviso-boton:hover,
 .isla-cristal .isla-boton-borrar:hover {
     background-gradient-start: rgba(255, 255, 255, 0.42);
     background-gradient-end: rgba(255, 255, 255, 0.18);
@@ -215,6 +222,26 @@
     background-gradient-end: rgba(255, 159, 10, 0.14);
     border: 1px solid rgba(255, 196, 120, 0.40);
     box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.35);
+}
+
+/* Modo enfoque: el mismo vidrio, en rojo (y en verde durante el descanso). */
+.isla-cristal .isla-temporizador-iniciar.enfoque,
+.isla-cristal .isla-boton-control.isla-boton-principal.isla-temporizador-pausa.enfoque {
+    background-gradient-start: rgba(255, 112, 102, 0.92);
+    background-gradient-end: rgba(214, 48, 40, 0.80);
+}
+
+.isla-cristal .isla-boton-control.isla-boton-principal.isla-temporizador-pausa.descanso {
+    background-gradient-start: rgba(94, 232, 134, 0.92);
+    background-gradient-end: rgba(30, 170, 72, 0.78);
+}
+
+/* Pestañas del temporizador: la elegida, vidrio claro. */
+.isla-cristal .isla-temporizador-pestana.activa {
+    background-gradient-direction: vertical;
+    background-gradient-start: rgba(255, 255, 255, 0.30);
+    background-gradient-end: rgba(255, 255, 255, 0.14);
+    box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.45);
 }
 
 /* Barras: canal de vidrio. */
@@ -334,4 +361,11 @@
 
 .isla-cristal .isla-respuesta-burbuja {
     background-color: rgba(255, 255, 255, 0.14);
+}
+
+/* El botón del modo de ahora en "Pantalla conectada": vidrio blanco. */
+.isla-cristal .isla-aviso-boton.activo {
+    background-gradient-start: rgba(255, 255, 255, 0.95);
+    background-gradient-end: rgba(255, 255, 255, 0.80);
+    color: #000000;
 }
